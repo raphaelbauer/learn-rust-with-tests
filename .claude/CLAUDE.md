@@ -204,3 +204,7 @@ to avoid waiting on the build-directory lock.
   table has several unique constraints.
 - A `[dependencies]` entry used only in `#[cfg(test)]` code triggers `cargo::unused_dependencies`. Make it a dev-dependency.
 - `std::assert_matches` isn't stable on 1.100. Use `assert!(matches!(x, …), "got {x:?}")`.
+- **Book deployment:** the `deploy` job in `ci.yml` publishes `book-out/` to GitHub Pages on pushes to `main`. CI
+  downloads the prebuilt mdBook binary pinned by `MDBOOK_VERSION`; bump it together with the local mdbook.
+  mdBook reads config overrides from env vars (`MDBOOK_OUTPUT__HTML__SITE_URL` sets `output.html.site-url`, which
+  the 404 page needs). Keep `site-url` out of `book.toml` so `mdbook serve` keeps working at `/`.

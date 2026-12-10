@@ -1586,7 +1586,7 @@ error[E0277]: the trait bound `&mut Transaction<'_, Postgres>: Executor<'_>` is 
     |
 help: the following other types implement trait `Executor<'c>`
 ...
-   ::: /Users/ra/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sqlx-postgres-0.9.1/src/connection/executor.rs:444:1
+   ::: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sqlx-postgres-0.9.1/src/connection/executor.rs:444:1
     |
 444 |   impl<'c> Executor<'c> for &'c mut PgConnection {
     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `&'c mut PgConnection` implements `Executor<'c>`

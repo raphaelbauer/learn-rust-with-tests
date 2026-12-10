@@ -6,6 +6,8 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # Same version as `mdbook --version` locally, so CI renders the book exactly like `mdbook serve`.
+  MDBOOK_VERSION: 0.5.4
 
 jobs:
   code:
@@ -29,10 +31,42 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
       - name: Install mdBook
-        run: cargo install mdbook --locked
+        # The prebuilt binary takes seconds; `cargo install mdbook` would compile for minutes.
+        run: |
+          url="https://github.com/rust-lang/mdBook/releases/download/v${MDBOOK_VERSION}/mdbook-v${MDBOOK_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          mkdir -p "$HOME/.local/bin"
+          curl -sSL "$url" | tar -xz -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build book
         run: mdbook build
+        env:
+          # GitHub Pages serves the book under /<repository name>/. mdBook needs that path for its 404 page.
+          # With a custom domain, set this to "/".
+          MDBOOK_OUTPUT__HTML__SITE_URL: /${{ github.event.repository.name }}/
       - name: Check links to code folders
         run: ./scripts/check-code-links.sh
+      - name: Upload the book for GitHub Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: book-out
+
+  # Publishes the book to GitHub Pages on every push to main, but only when the code and the book are green.
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [code, book]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

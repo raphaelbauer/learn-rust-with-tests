@@ -51,6 +51,18 @@ mdbook serve --open     # live-reloading book at http://localhost:3000
 mdbook build            # static HTML in book-out/
 ```
 
+### Publishing the book
+
+CI publishes the book to GitHub Pages on every push to `main`, after the code tests and the book build
+pass (the `deploy` job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Set it up once:
+
+1. Push the repository to GitHub.
+2. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+3. Push to `main`. The book appears at `https://<user>.github.io/<repository>/`.
+
+Pull requests build and check the book but never publish it. With a custom domain, change
+`MDBOOK_OUTPUT__HTML__SITE_URL` in the workflow to `/`.
+
 ## Running the code
 
 You need Rust 1.85 or newer (2024 edition). See the [Install Rust](book/install-rust.md) chapter.
@@ -112,3 +124,7 @@ The structure, chapter topics and example programs follow
 [Learn Go with Tests](https://github.com/quii/learn-go-with-tests) by Chris James and its contributors,
 published under the MIT license. If you write Go, or want to compare the two languages chapter by chapter,
 read the original. It's wonderful.
+
+## License
+
+[MIT](LICENSE), for both the book text and the code. *Learn Go with Tests* is MIT licensed as well.
