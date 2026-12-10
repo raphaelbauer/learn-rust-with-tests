@@ -1,6 +1,6 @@
 # Iteration
 
-**[The code for this chapter lives here](../code/iteration)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/iteration)**
 
 Programs spend most of their time doing things over and over. In this chapter we write a function
 that repeats a character, which gives us a reason to learn Rust's `for` loop and mutable variables.
@@ -159,7 +159,7 @@ the one you'll use most. In the next chapter it will walk through collections to
 > **Coming from Go:** where Go uses one keyword, `for`, in several shapes, Rust has `for`, `while` and
 > `loop`. There's no C-style `for i := 0; i < 5; i++`. A range does that job.
 
-The code is in [v1](../code/iteration/v1).
+The code is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/iteration/v1).
 
 ## Refactor
 
@@ -180,7 +180,7 @@ pub fn repeat(character: char) -> String {
 The type is `usize`, the integer type Rust uses for counts and sizes. You'll see why it's the natural
 choice in a moment.
 
-The code is in [v2](../code/iteration/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/iteration/v2).
 
 ## Benchmarking
 
@@ -353,7 +353,7 @@ Here it's one line, so it stays.
 > for `strings.Builder` to avoid that. A Rust `String` is already a growable buffer that you own,
 > so `push` appends in place. `String::with_capacity` corresponds to calling `Grow` on a builder.
 
-The code is in [v3](../code/iteration/v3).
+The code is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/iteration/v3).
 
 ## Practice exercises
 

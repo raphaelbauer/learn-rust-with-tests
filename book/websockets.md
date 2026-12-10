@@ -1,6 +1,6 @@
 # WebSockets
 
-**[The code for this chapter lives here](../code/websockets)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/websockets)**
 
 The last feature of our poker app brings the game to the browser.
 
@@ -41,7 +41,7 @@ on the server, where our tests can reach it.
 
 ## The code so far
 
-We continue from [time-paused-clock v3](../code/time-paused-clock/v3). The router looks like this:
+We continue from [time-paused-clock v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/time-paused-clock/v3). The router looks like this:
 
 ```rust
 pub fn player_server(store: Arc<dyn PlayerStore>) -> Router {
@@ -375,7 +375,7 @@ Run the server, open `http://localhost:5000/game`, type a name and press the but
 on `/league`. The server reads one message per connection, so reload the page before recording
 another win.
 
-The code so far is in [v1](../code/websockets/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/websockets/v1).
 
 ## Starting a game from the browser
 
@@ -420,7 +420,7 @@ startForm.addEventListener('submit', event => {
 });
 ```
 
-(The full page is in [`src/game.html`](../code/websockets/v2/src/game.html).)
+(The full page is in [`src/game.html`](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/websockets/v2/src/game.html).)
 
 So the conversation over the socket is: the browser sends the number of players, the server sends a
 message every time the blind goes up, and the browser finally sends the winner.
@@ -959,7 +959,7 @@ browser (`>` is what the client sent, `<` what the server sent back), followed b
 To watch the blinds go up without waiting eight minutes for each one, temporarily change
 `Duration::from_mins` to `Duration::from_secs` in `TexasHoldem::start` and rebuild.
 
-The code so far is in [v2](../code/websockets/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/websockets/v2).
 
 ## Wrapping up
 

@@ -1,6 +1,6 @@
 # Context-aware Reader
 
-**[The code for this chapter lives here](../code/context-aware-reader)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/context-aware-reader)**
 
 In this chapter we test-drive a reader that can be **cancelled**: a wrapper around any `Read` that
 stops handing out data once a `CancellationToken` has been cancelled. The idea comes from a
@@ -98,7 +98,7 @@ error: read amount is not handled
 It's an error, not a warning: ignoring the count is almost always a bug.
 
 The test passes, and now we know how a normal reader behaves. The code is in
-[v1](../code/context-aware-reader/v1).
+[v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/context-aware-reader/v1).
 
 ## Write the test first
 
@@ -201,7 +201,7 @@ A wrapper that does nothing may look pointless. It isn't: this test now guards t
 behaviour. Whatever we add next, we'll know straight away if plain reading breaks. Building a
 wrapper that only **delegates** first, and adding behaviour second, is a calm way to grow one.
 
-The code is in [v2](../code/context-aware-reader/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/context-aware-reader/v2).
 
 ## Write the test first
 
@@ -368,7 +368,7 @@ string, keeps that check reliable.
 > cancellation apart from other failures. Wrapping a `Cancelled` value inside the `io::Error` gives
 > Rust callers the same ability.
 
-The code is in [v3](../code/context-aware-reader/v3).
+The code is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/context-aware-reader/v3).
 
 ## Limits, and where async fits
 

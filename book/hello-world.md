@@ -1,6 +1,6 @@
 # Hello, World
 
-**[The code for this chapter lives here](../code/hello-world)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/hello-world)**
 
 Every language tutorial starts by printing "Hello, world". We will too. Then we'll use that tiny program
 to learn how tests work in Rust, and keep growing it one test at a time.
@@ -58,7 +58,7 @@ Hello, world
   string while compiling, which a normal function couldn't do.
 - Statements end with `;`.
 
-The code is in [v1](../code/hello-world/v1).
+The code is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/hello-world/v1).
 
 ## Making it testable
 
@@ -145,7 +145,7 @@ message. It shows `left` (what we got) and `right` (what we wanted). Always make
 a test fail. A test that can't fail is worse than no test, because it gives you false confidence.
 Change it back before moving on.
 
-The code is in [v2](../code/hello-world/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/hello-world/v2).
 
 ## Greeting someone by name
 
@@ -282,7 +282,7 @@ compare those two types.
 > **Rule of thumb:** take `&str` in parameters when you only read the text. Return `String` when you
 > create new text.
 
-The code is in [v3](../code/hello-world/v3).
+The code is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/hello-world/v3).
 
 ### Refactor
 
@@ -301,7 +301,7 @@ fn hello(name: &str) -> String {
 in `SCREAMING_SNAKE_CASE`. Run the tests after refactoring. They should still pass, because
 refactoring never changes behaviour.
 
-The code is in [v4](../code/hello-world/v4).
+The code is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/hello-world/v4).
 
 ## When the name is empty
 
@@ -399,7 +399,7 @@ Two new things:
 
 Run the tests. They should be green.
 
-The code is in [v5](../code/hello-world/v5).
+The code is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/hello-world/v5).
 
 ### The rhythm
 
@@ -505,7 +505,7 @@ fn hello(name: &str, language: &str) -> String {
 }
 ```
 
-The code is in [v6](../code/hello-world/v6).
+The code is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/hello-world/v6).
 
 ### French
 
@@ -547,7 +547,7 @@ fn hello(name: &str, language: &str) -> String {
 
 Write a test for a greeting in a language of your choice. Notice how little you have to change now.
 
-The code is in [v7](../code/hello-world/v7).
+The code is in [v7](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/hello-world/v7).
 
 ### Extracting the prefix
 
@@ -586,7 +586,7 @@ A few things to notice:
 > can't compile, and `match` would make sure every language is handled. We'll meet enums properly
 > soon. Try converting this code yourself!
 
-The code is in [v8](../code/hello-world/v8).
+The code is in [v8](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/hello-world/v8).
 
 ## Wrapping up
 

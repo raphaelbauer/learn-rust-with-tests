@@ -1,6 +1,6 @@
 # Time
 
-**[The code for this chapter lives here](../code/time)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/time)**
 
 The command line app records wins. Now the product owner wants it to help **run** a game: a group of
 friends playing Texas Hold'em around a table, with a laptop keeping track of time.
@@ -20,7 +20,7 @@ forever. Our app has to tell the table when that happens and what the new amount
 
 ## The code so far
 
-We continue from [command-line v3](../code/command-line/v3). The `Cli` reads one line and records a
+We continue from [command-line v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/command-line/v3). The `Cli` reads one line and records a
 win:
 
 ```rust
@@ -459,7 +459,7 @@ let want = vec![
 assert_eq!(blind_alerter.alerts(), want);
 ```
 
-The code so far is in [v1](../code/time/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/time/v1).
 
 ## Write the test first
 
@@ -931,7 +931,7 @@ Notice the order we did this in. First we changed the production code behind an 
 so the existing tests could guard us. Only then did we change the tests to fit the new design. Doing
 both at once would have meant changing code with nothing to check it against.
 
-The code so far is in [v2](../code/time/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/time/v2).
 
 ## Write the test first
 
@@ -1227,7 +1227,7 @@ Please enter the number of players: That's not a number of players. Please start
 The first blind is due straight away, so it shows up right after the prompt. When you type in a
 terminal yourself, your answer appears in between.
 
-The code so far is in [v3](../code/time/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/time/v3).
 
 ## Wrapping up
 

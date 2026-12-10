@@ -8,7 +8,7 @@ placeholders in angle brackets, and repeat the iteration block as often as the c
 ````markdown
 # <Chapter title>
 
-**[The code for this chapter lives here](../code/<chapter>)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/<chapter>)**
 
 <Two or three short paragraphs: what we're going to build, which Rust feature or library it
 introduces, and why the reader should care.>
@@ -51,7 +51,7 @@ error[E…]: …
 <Improve names, remove duplication, extract helpers, in the code and in the tests. The behaviour
 stays the same, and the tests stay green.>
 
-The code so far is in [v1](../code/<chapter>/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/<chapter>/v1).
 
 ## <Next requirement>
 

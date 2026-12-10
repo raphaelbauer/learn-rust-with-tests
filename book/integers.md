@@ -1,6 +1,6 @@
 # Integers
 
-**[The code for this chapter lives here](../code/integers)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/integers)**
 
 Time to do some arithmetic. In this chapter we write a function that adds two numbers. The function
 itself is trivial, which leaves room for three new things: **library crates**, Rust's **integer
@@ -181,7 +181,7 @@ test tests::adds_two_numbers ... ok
 > [`checked_add`](https://doc.rust-lang.org/std/primitive.i32.html#method.checked_add) and its
 > siblings.
 
-The code is in [v1](../code/integers/v1).
+The code is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/integers/v1).
 
 ## Refactor
 
@@ -322,7 +322,7 @@ shows up on the page for `add`, and you know it works, because it ran with your 
 > `assert_eq!`, just like a unit test. A Go example without an output comment (compiled, never run)
 > corresponds to a ```` ```no_run ```` block.
 
-The code is in [v2](../code/integers/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/integers/v2).
 
 ## Wrapping up
 

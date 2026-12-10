@@ -1,6 +1,6 @@
 # OS Exec
 
-**[The code for this chapter lives here](../code/os-exec)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/os-exec)**
 
 This chapter answers a question someone [asked on Reddit](https://www.reddit.com/r/golang/comments/aaz8ji/testdata_and_function_setup_help/)
 about Go. The problem has nothing to do with Go, so here it is in Rust terms.
@@ -104,7 +104,7 @@ test tests::shouts_the_message_from_the_command ... ok
 finds the `msg.xml` that sits next to `Cargo.toml`. (This needs a system that has `cat`, such as
 Linux or macOS.)
 
-The code is in [v1](../code/os-exec/v1).
+The code is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/os-exec/v1).
 
 ## Two jobs in one function
 
@@ -269,7 +269,7 @@ test tests::shouts_the_message_from_any_xml ... ok
 test tests::shouts_the_message_from_the_command ... ok
 ```
 
-The code is in [v2](../code/os-exec/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/os-exec/v2).
 
 ## Refactor
 

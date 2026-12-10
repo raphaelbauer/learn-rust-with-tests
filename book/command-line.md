@@ -1,6 +1,6 @@
 # Command line & package structure
 
-**[The code for this chapter lives here](../code/command-line)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/command-line)**
 
 The product owner has a new idea. Not everyone at the poker table wants to open a browser to record a
 result, so she'd like a second program: a **command line app**. For now it only has to do one thing.
@@ -13,7 +13,7 @@ reading what a user types.
 
 ## The code so far
 
-We continue from [io v9](../code/io/v9). The heart of it is the `PlayerStore` trait:
+We continue from [io v9](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/io/v9). The heart of it is the `PlayerStore` trait:
 
 ```rust
 pub trait PlayerStore: Send + Sync {
@@ -156,7 +156,7 @@ command-line/v1
 `game.db.json` is a relative path, so each program opens it in the folder you start the program
 **from**. For the two programs to share a league, start them from the same folder.
 
-The code so far is in [v1](../code/command-line/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/command-line/v1).
 
 ## Write the test first
 
@@ -346,7 +346,7 @@ public API:
 pub use cli::Cli;
 ```
 
-The code so far is in [v2](../code/command-line/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/command-line/v2).
 
 ## Write the test first
 
@@ -902,7 +902,7 @@ step in the last chapter). If the server is running while you record a win in th
 won't see it, and its next write will overwrite it. For now, run one program at a time. Sharing data
 between running processes is a job for a real database.
 
-The code so far is in [v3](../code/command-line/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/command-line/v3).
 
 ## Wrapping up
 

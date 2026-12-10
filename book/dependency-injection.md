@@ -1,6 +1,6 @@
 # Dependency Injection
 
-**[The code for this chapter lives here](../code/dependency-injection)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/dependency-injection)**
 
 This chapter needs traits, so make sure you've read [Structs, methods & traits](structs-methods-and-traits.md).
 
@@ -296,7 +296,7 @@ reach for `dyn Trait` when you need to store or mix different types behind one t
 > **Coming from Go:** a Go interface value is always dynamically dispatched, like `dyn Write`. Rust
 > lets you choose per function, and the generic version is the common default.
 
-The code so far is in [v1](../code/dependency-injection/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/dependency-injection/v1).
 
 ## More on `Write`
 
@@ -385,7 +385,7 @@ You could even skip the framework: a `TcpStream`, a raw network connection, impl
 `greet` could write straight into a socket. But then you'd have to speak HTTP by hand, and that's
 a job for a framework.
 
-The code is in [v2](../code/dependency-injection/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/dependency-injection/v2).
 
 ## Wrapping up
 

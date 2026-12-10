@@ -1,6 +1,6 @@
 # Sync
 
-**[The code for this chapter lives here](../code/sync)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sync)**
 
 We want a counter that many threads can use at the same time without losing a single count.
 
@@ -130,7 +130,7 @@ fn assert_counter(got: &Counter, want: usize) {
 
 The helper only reads the counter, so it borrows it with `&Counter`.
 
-The code so far is in [v1](../code/sync/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sync/v1).
 
 ## Using the counter from many threads
 
@@ -402,7 +402,7 @@ fn can_be_shared_with_threads_that_own_it() {
 this works only because `inc` takes `&self`. Sharing comes from `Arc` and safe mutation from `Mutex`, and you'll see the two
 together a lot.
 
-The code so far is in [v2](../code/sync/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sync/v2).
 
 ## An alternative: atomics
 
@@ -471,7 +471,7 @@ It's the read, add, write problem from before, back again. Rust guarantees that 
 *logic* has no **race condition**: two correct steps that need to happen together, done separately.
 `fetch_add` does the read, the add and the write in one step, so nothing can get in between.
 
-The code so far is in [v3](../code/sync/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sync/v3).
 
 ## Mutex, atomic or channel?
 

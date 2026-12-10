@@ -1,6 +1,6 @@
 # Context
 
-**[The code for this chapter lives here](../code/context)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/context)**
 
 Servers often start slow, expensive work on behalf of a request: a big database query, a call to
 another service, a report that takes seconds to build. If the client gives up halfway, say the user
@@ -142,7 +142,7 @@ This makes handler tests fast and simple.
 > **Coming from Go:** `app.oneshot(request)` plays the role of `svr.ServeHTTP(recorder, request)`
 > with an `httptest.ResponseRecorder`.
 
-The code so far is in [v1](../code/context/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/context/v1).
 
 ## Cancelling a request
 
@@ -358,7 +358,7 @@ impl SpyStore {
 Now the tests end with `store.assert_was_not_cancelled();` and `store.assert_was_cancelled();`.
 Thanks to `#[track_caller]`, a failure still points at the line in the test.
 
-The code so far is in [v2](../code/context/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/context/v2).
 
 ## Passing a token instead
 
@@ -576,7 +576,7 @@ that 503. The compiler still makes us decide what an error turns into, and that'
 day `StoreError` gets a variant like `DatabaseDown`, this is the line where you'll map it to a status
 code, with a test to go with it.
 
-The code so far is in [v3](../code/context/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/context/v3).
 
 ## When do you need a token?
 

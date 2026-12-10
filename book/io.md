@@ -1,6 +1,6 @@
 # IO and sorting
 
-**[The code for this chapter lives here](../code/io)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/io)**
 
 [In the previous chapter](json.md) the server learned to return the league as JSON. The product owner
 has two complaints:
@@ -14,7 +14,7 @@ In this chapter we'll keep the league in a file and sort it.
 
 ## The code so far
 
-We continue from [json v5](../code/json/v5). The parts that matter most:
+We continue from [json v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/json/v5). The parts that matter most:
 
 ```rust
 /// A player and the number of games they have won.
@@ -244,7 +244,7 @@ pub use file_system_store::FileSystemPlayerStore;
 The module stays private, but `pub use` re-exports the type, so users write
 `io_v1::FileSystemPlayerStore`.
 
-The code so far is in [v1](../code/io/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/io/v1).
 
 ## Write the test first
 
@@ -292,7 +292,7 @@ fn get_player_score(&self, name: &str) -> Option<u32> {
 `find` returns the first player whose name matches, as an `Option<Player>`. `map` turns that into
 their wins. If nobody matches we get `None`, which is exactly what the trait promises.
 
-The code so far is in [v2](../code/io/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/io/v2).
 
 ## Write the test first
 
@@ -509,7 +509,7 @@ fn record_win(&self, name: &str) {
 noise. It returns a [`MutexGuard`](https://doc.rust-lang.org/std/sync/struct.MutexGuard.html), the
 value that keeps the lock held until it's dropped.
 
-The code so far is in [v3](../code/io/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/io/v3).
 
 ## Write the test first
 
@@ -550,7 +550,7 @@ match league.find_mut(name) {
 }
 ```
 
-The code so far is in [v4](../code/io/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/io/v4).
 
 ## Swapping in the new store
 
@@ -634,7 +634,7 @@ Run the server, record a few wins, stop it and start it again. The wins are stil
 > move the work off tokio's worker threads with
 > [`tokio::task::spawn_blocking`](https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html).
 
-The code so far is in [v5](../code/io/v5).
+The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/io/v5).
 
 ## More refactoring and performance
 
@@ -711,7 +711,7 @@ lock.
 
 The tests already call `new`, so they don't change, and they all pass.
 
-The code so far is in [v6](../code/io/v6).
+The code so far is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/io/v6).
 
 ## Another problem
 
@@ -900,7 +900,7 @@ fn read_league(file: &mut File) -> io::Result<League> {
 
 All green, including the tape test.
 
-The code so far is in [v7](../code/io/v7).
+The code so far is in [v7](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/io/v7).
 
 ## Hang on, is that allowed?
 
@@ -1090,7 +1090,7 @@ losing a win were expensive, we'd change the trait so `record_win` returns a `Re
 handler would answer `500 Internal Server Error`. For our league, a message on standard error is
 enough for now.
 
-The code so far is in [v8](../code/io/v8).
+The code so far is in [v8](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/io/v8).
 
 ## Sorting
 
@@ -1198,7 +1198,7 @@ cat game.db.json
 The league survived the restart and comes back sorted, while the file keeps the order in which
 players first showed up.
 
-The code so far is in [v9](../code/io/v9).
+The code so far is in [v9](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/io/v9).
 
 ## Wrapping up
 

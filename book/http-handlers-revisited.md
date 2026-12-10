@@ -1,6 +1,6 @@
 # Revisiting HTTP Handlers
 
-**[The code for this chapter lives here](../code/http-handlers-revisited)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/http-handlers-revisited)**
 
 The [HTTP server](http-server.md) chapter showed *how* to test an axum application. This chapter is
 about *design*: how to shape a handler so that testing it is easy, almost boring. The tools are
@@ -177,7 +177,7 @@ test tests::teapot_is_a_teapot_through_the_router ... ok
 ```
 
 The "before" code, including the tangled `register` handler that we didn't dare to test, is in
-[v1](../code/http-handlers-revisited/v1).
+[v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/http-handlers-revisited/v1).
 
 ## A new design
 
@@ -437,7 +437,7 @@ assertion `left == right` failed
  right: 201
 ```
 
-The code is in [v2](../code/http-handlers-revisited/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/http-handlers-revisited/v2).
 
 ## What about the database? Isn't this cheating?
 
@@ -576,7 +576,7 @@ neither the handler function nor the service has to change.
 > *blocking* call inside an async handler holds up a runtime thread. Wrap it in
 > `tokio::task::spawn_blocking` if you can't avoid it.
 
-The code is in [v3](../code/http-handlers-revisited/v3).
+The code is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/http-handlers-revisited/v3).
 
 ## Room to grow
 

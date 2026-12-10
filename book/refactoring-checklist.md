@@ -1,13 +1,13 @@
 # Refactoring Checklist
 
-**[The code for this chapter lives here](../code/refactoring-checklist)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/refactoring-checklist)**
 
 Every chapter so far has ended its TDD cycles with "Refactor", and most of the time we kept that step
 short. This chapter is all about that third step: what counts as refactoring, what doesn't, and a
 list of small, safe changes you can run through every time your tests go green.
 
 It's a mostly-prose chapter. There's one running example, a small HTTP client, in a "before" crate
-([v1](../code/refactoring-checklist/v1)) and an "after" crate ([v2](../code/refactoring-checklist/v2))
+([v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/refactoring-checklist/v1)) and an "after" crate ([v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/refactoring-checklist/v2))
 that share the same test.
 
 Refactoring is a skill like any other. At first every rename feels like a decision. With practice
@@ -330,7 +330,7 @@ bytes would break under refactorings that change nothing anyone cares about. (Th
 `refactoring_checklist_v1` because of how this book's code is laid out. In a real project it would
 be something like `widgets`.)
 
-The code is in [v1](../code/refactoring-checklist/v1).
+The code is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/refactoring-checklist/v1).
 
 `create_widget` is short, but a reader has to work through the URL building and the hand-made JSON
 before reaching the part that matters: *post a widget and check the answer*. Public functions should
@@ -465,7 +465,7 @@ is everything that changed in the test file between the two versions:
 
 Only the crate name, which is down to how this book's code is laid out.
 
-The code is in [v2](../code/refactoring-checklist/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/refactoring-checklist/v2).
 
 ### Replace comments with names
 

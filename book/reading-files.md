@@ -1,6 +1,6 @@
 # Reading files
 
-**[The code for this chapter lives here](../code/reading-files)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reading-files)**
 
 In this chapter we'll read some files, pull data out of them and turn it into something useful.
 
@@ -206,7 +206,7 @@ way the next reader can see.
 Nothing to tidy yet. `posts_from_fs` takes `&impl FileSystem`, so it already works with any
 implementation, whether that's our fake, the real disk or something we haven't thought of.
 
-The code so far is in [v1](../code/reading-files/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reading-files/v1).
 
 ## Handling errors
 
@@ -306,7 +306,7 @@ let names = file_system.read_dir()?;
 
 The `?` passes the error straight to our caller. Both tests pass.
 
-The code so far is in [v2](../code/reading-files/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reading-files/v2).
 
 ## Reading the title
 
@@ -508,7 +508,7 @@ assert_post(
 );
 ```
 
-The code so far is in [v3](../code/reading-files/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reading-files/v3).
 
 ## The description
 
@@ -623,7 +623,7 @@ Barely any shorter than before, but shortness isn't the point. `new_post` now sa
 and the closure deals with *how*. Feel free to try other shapes while the tests are green. That's
 what they're for.
 
-The code so far is in [v4](../code/reading-files/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reading-files/v4).
 
 ## Tags
 
@@ -670,7 +670,7 @@ Post {
 each `&str` piece into an owned `String`, and `collect()` gathers them up. `collect` can build many
 kinds of collections; here Rust knows from the `tags` field that we want a `Vec<String>`.
 
-The code so far is in [v5](../code/reading-files/v5).
+The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reading-files/v5).
 
 ## The body
 
@@ -787,7 +787,7 @@ the compiler works out which one.
 
 That's our "happy path" done: a folder of well-formed posts turns into a list of `Post`s.
 
-The code so far is in [v6](../code/reading-files/v6).
+The code so far is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reading-files/v6).
 
 ## Broken posts
 
@@ -945,7 +945,7 @@ impl fmt::Display for PostError {
 impl Error for PostError {}
 ```
 
-The code so far is in [v7](../code/reading-files/v7).
+The code so far is in [v7](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reading-files/v7).
 
 ## Reading a real folder
 
@@ -1132,7 +1132,7 @@ let posts = posts_from_fs(&fs)?;                      // the tests
 That's what writing the tests from the caller's point of view gets you: the tests use the library in
 exactly the way a real program does. A new developer can read the tests and know how to use it.
 
-The code so far is in [v8](../code/reading-files/v8).
+The code so far is in [v8](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reading-files/v8).
 
 ## Iterating further
 

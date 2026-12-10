@@ -1,6 +1,6 @@
 # Arrays and slices
 
-**[The code for this chapter lives here](../code/arrays)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/arrays)**
 
 Most programs deal with lists of things: prices in a basket, lines in a file, scores in a game. Rust
 gives you three closely related ways to hold a run of values of the same type, and this chapter meets
@@ -91,7 +91,7 @@ pub fn sum(numbers: [i32; 5]) -> i32 {
 `numbers[i]` reads the element at position `i`, counting from zero. The range `0..5` from the last
 chapter produces exactly the positions we need, and `+=` adds to `total` in place.
 
-The test passes. The code is in [v1](../code/arrays/v1).
+The test passes. The code is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/arrays/v1).
 
 ## Refactor
 
@@ -144,7 +144,7 @@ Make running `cargo clippy` a habit, just like `cargo test`. All the code in thi
 Clippy-clean. (The v1 code in the repository carries an `#[allow(clippy::needless_range_loop)]`
 attribute to keep Clippy quiet about the warning we just fixed.)
 
-The code is in [v2](../code/arrays/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/arrays/v2).
 
 ### Arrays and their type
 
@@ -361,7 +361,7 @@ high without any extra effort.
 > which uses LLVM's instrumentation under the hood. `cargo llvm-cov --open` shows an HTML report with
 > every line highlighted.
 
-The code is in [v3](../code/arrays/v3). It's a good moment to commit your work.
+The code is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/arrays/v3). It's a good moment to commit your work.
 
 ## Summing several collections
 
@@ -455,7 +455,7 @@ New things here:
 - `numbers` is a `&Vec<i32>`, but `sum` wants a `&[i32]`. Rust converts one into the other for us: a
   reference to a vector can be used wherever a slice is expected.
 
-The tests pass. The code is in [v4](../code/arrays/v4).
+The tests pass. The code is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/arrays/v4).
 
 ### Refactor
 
@@ -512,7 +512,7 @@ You might wonder why we don't write `.map(sum)`. The elements are `&Vec<i32>`, w
 `&[i32]`. The automatic conversion from one to the other only happens when a function is actually
 called, so the closure, which makes that call, is needed here.
 
-Run the tests: still green. The code is in [v5](../code/arrays/v5).
+Run the tests: still green. The code is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/arrays/v5).
 
 ## Summing the tails
 
@@ -583,7 +583,7 @@ inside square brackets select a part of an array, vector or slice:
 Slicing doesn't copy anything. The new slice points into the same memory as the vector, with a
 different start and length. Try a few slices of your own in a scratch test until the ranges feel natural.
 
-The test passes. The code is in [v6](../code/arrays/v6).
+The test passes. The code is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/arrays/v6).
 
 ### Refactor
 
@@ -779,7 +779,7 @@ src/lib.rs: 15
 Line 15 is `None => 0,`. Without the test, nothing checks what happens to an empty collection, and the
 coverage report points straight at it. Put the test back.
 
-The code is in [v7](../code/arrays/v7).
+The code is in [v7](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/arrays/v7).
 
 ## Wrapping up
 

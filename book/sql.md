@@ -1,6 +1,6 @@
 # SQL with sqlx and PostgreSQL
 
-**[The code for this chapter lives here](../code/sql)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql)**
 
 Sooner or later most programs need to remember things, and very often they remember them in a
 relational database. In this chapter we'll write the code that talks to one: a **repository** for a
@@ -358,7 +358,7 @@ clean up after themselves too. Only if you kill the test run, with Ctrl+C for ex
 container be left behind. `testcontainers` labels its containers, so you can find them with
 `docker ps --filter label=org.testcontainers.managed-by=testcontainers`.
 
-The code so far is in [v1](../code/sql/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v1).
 
 ## Storing a book
 
@@ -636,7 +636,7 @@ also means the script can never *change* a table that exists. That's fine here, 
 starts with an empty database. Real projects use migrations instead, which we'll come back to at
 the end.
 
-The code so far is in [v2](../code/sql/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v2).
 
 ## Reading books back
 
@@ -919,7 +919,7 @@ fails with a `ColumnNotFound` error. That's one reason to list the columns rathe
 `SELECT *`. The query says exactly what the struct needs, and a column added to the table later
 won't change what the query returns.
 
-The tests still pass. The code so far is in [v3](../code/sql/v3).
+The tests still pass. The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v3).
 
 ## Changing and removing books
 
@@ -1386,7 +1386,7 @@ build SQL at runtime, say a `WHERE` clause with a varying number of filters, use
 [`QueryBuilder`](https://docs.rs/sqlx/latest/sqlx/struct.QueryBuilder.html), which adds values as
 bind parameters as you go.
 
-The code so far is in [v4](../code/sql/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v4).
 
 ## Lending books: transactions
 
@@ -1685,7 +1685,7 @@ Put it back. This is the payoff of putting rules into the database. A check in R
 changing it. The database checks and changes the row in one step, while other transactions wait
 their turn.
 
-The code so far is in [v5](../code/sql/v5).
+The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v5).
 
 ## Where the repository fits
 
@@ -2004,7 +2004,7 @@ example by counting her loans inside the lending transaction while holding a loc
 `members` table. Every rule has to live somewhere, and the database is the only place that sees
 every request.
 
-The code is in [v6](../code/sql/v6).
+The code is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v6).
 
 ## Going further
 

@@ -1,6 +1,6 @@
 # HTTP server
 
-**[The code for this chapter lives here](../code/http-server)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/http-server)**
 
 A friend runs a small poker league and wants to know who's winning. She asks for a web server that
 counts how many games each player has won, with two endpoints:
@@ -216,7 +216,7 @@ You'll see `20`. Not very useful yet, but it's a real web server.
 > `http.ListenAndServe(":5000", handler)`. There's no need for an adapter like `http.HandlerFunc`,
 > because any `async fn` with suitable parameters and return type already is a handler.
 
-The code so far is in [v1](../code/http-server/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/http-server/v1).
 
 ## Write the test first
 
@@ -689,7 +689,7 @@ async fn show_score(
 `map` turns `Some(20)` into `Some("20")` and leaves `None` alone. `ok_or` turns `Some` into `Ok` and
 `None` into `Err(StatusCode::NOT_FOUND)`. Run the tests to check nothing changed.
 
-The code so far is in [v2](../code/http-server/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/http-server/v2).
 
 ## Storing scores
 
@@ -752,7 +752,7 @@ A bare `StatusCode` is a valid response too: that status and an empty body.
 Nothing to do. Each method already has its own small handler, so there's no `match` on the request
 method to untangle.
 
-The code so far is in [v3](../code/http-server/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/http-server/v3).
 
 ## Write the test first
 
@@ -905,7 +905,7 @@ async fn process_win(
 The two handlers are short and each does one thing. The `Path` extractor already takes care of
 pulling the name out of the URL, so there's no duplicated parsing to remove.
 
-The code so far is in [v4](../code/http-server/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/http-server/v4).
 
 ## Making it work for real
 
@@ -1149,7 +1149,7 @@ real storage, and the recipe is now clear:
 - Plug it into the integration test and check everything still works.
 - Finally use it in `main`.
 
-The code so far is in [v5](../code/http-server/v5).
+The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/http-server/v5).
 
 ## Wrapping up
 

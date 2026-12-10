@@ -1,6 +1,6 @@
 # Mocking
 
-**[The code for this chapter lives here](../code/mocking)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/mocking)**
 
 Here's the task: write a program that counts down from 3. It prints each number on its own line,
 pauses for a second after each one, and finishes with "Go!":
@@ -127,7 +127,7 @@ cargo run
 It doesn't do much, but it runs from end to end and it's tested. From here on, every slice only
 has to change a little of something that already works.
 
-The code so far is in [v1](../code/mocking/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/mocking/v1).
 
 ## Counting down from 3
 
@@ -204,7 +204,7 @@ cargo run
 Go!
 ```
 
-The code so far is in [v2](../code/mocking/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/mocking/v2).
 
 Now for the pauses. The standard library can put the current thread to sleep:
 
@@ -403,7 +403,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 From three seconds to no time at all, and the pauses are now part of what we test. `cargo run`
 still counts down at the right pace, because `main` passes in the `DefaultSleeper`.
 
-The code so far is in [v3](../code/mocking/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/mocking/v3).
 
 ## Testing the order
 
@@ -696,7 +696,7 @@ fn prints_3_2_1_go() -> Result<(), Box<dyn Error>> {
 Now each test checks one thing: the first what gets printed, the second the order of printing
 and sleeping.
 
-The code so far is in [v4](../code/mocking/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/mocking/v4).
 
 ## A sleeper you can configure
 
@@ -854,7 +854,7 @@ do everything `DefaultSleeper` did, and more, so delete `DefaultSleeper`.
 > annotations, and our test's closure borrows `spy_time`. The generic version accepts both without
 > any extra ceremony.
 
-The code so far is in [v5](../code/mocking/v5).
+The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/mocking/v5).
 
 ## But isn't mocking evil?
 
@@ -996,7 +996,7 @@ A `for` loop works with anything that implements `Iterator`, so the loop calls o
 returns `None`. The tests still pass. Whether this reads better than `(1..=COUNTDOWN_START).rev()`
 is a matter of taste. But now you know what's behind every `for` loop in Rust.
 
-The final code is in [v6](../code/mocking/v6).
+The final code is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/mocking/v6).
 
 ## Wrapping up
 

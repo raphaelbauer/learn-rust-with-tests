@@ -1,6 +1,6 @@
 # Ownership, borrowing & errors
 
-**[The code for this chapter lives here](../code/ownership)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/ownership)**
 
 So far our structs were values we built once and then read. Real programs also keep **state that
 changes**: a shopping basket fills up, a counter ticks, an account balance goes up and down. We want
@@ -224,7 +224,7 @@ Two conveniences are hiding in this code:
 > `&self` is a pointer receiver that promises not to write. A value receiver in Go copies the
 > struct. Rust's `self` *moves* it instead, so the caller can't keep using a stale copy by mistake.
 
-The code so far is in [v1](../code/ownership/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/ownership/v1).
 
 ## Ownership
 
@@ -699,7 +699,7 @@ Then change it back.
 > **Coming from Go:** `Display` is Rust's `Stringer`. `Debug` is roughly what `%+v` gives you, except
 > that a type has to derive it first.
 
-The code so far is in [v2](../code/ownership/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/ownership/v2).
 
 ## Withdrawing
 
@@ -802,7 +802,7 @@ fn assert_balance(wallet: &Wallet, want: Bitcoin) {
 The `// given`, `// when`, `// then` comments split each test into its setup, the action under test
 and the check. They make longer tests easier to scan.
 
-The code so far is in [v3](../code/ownership/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/ownership/v3).
 
 ## Withdrawing more than you have
 
@@ -1041,7 +1041,7 @@ if amount > self.balance {
 }
 ```
 
-The code so far is in [v4](../code/ownership/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/ownership/v4).
 
 ### Refactor
 
@@ -1294,7 +1294,7 @@ Sometimes an error needs more context as it travels up, such as which account wa
 convert it with `map_err` or wrap it in a bigger error type. The [Error types](error-types.md)
 chapter goes into that.
 
-The final code is in [v5](../code/ownership/v5).
+The final code is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/ownership/v5).
 
 ## Wrapping up
 

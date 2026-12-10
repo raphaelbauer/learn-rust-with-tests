@@ -1,6 +1,6 @@
 # Revisiting arrays and slices with generics
 
-**[The code for this chapter lives here](../code/revisiting-arrays)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/revisiting-arrays)**
 
 In [Arrays and slices](arrays-and-slices.md) we wrote `sum` and `sum_all_tails`. Here they are again,
 written with plain loops:
@@ -193,7 +193,7 @@ multiplying nothing gives `1`.
 > initial value at all. In Rust the question doesn't come up. There are no zero values, so the
 > starting point always has to be given, and multiplication shows why it should be.
 
-The code so far is in [v1](../code/revisiting-arrays/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/revisiting-arrays/v1).
 
 ## Reducing into a different type
 
@@ -675,7 +675,7 @@ pub fn find<A>(items: &[A], mut predicate: impl FnMut(&A) -> bool) -> Option<&A>
 > anything?" into the type, which is how the compiler can rule out two threads changing the same
 > captured variable at once.
 
-The code so far is in [v2](../code/revisiting-arrays/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/revisiting-arrays/v2).
 
 ## The standard library got there first
 
@@ -767,7 +767,7 @@ That's a good reason to learn the established names. Before you write a helper c
 `convert_all` or `first_matching`, check whether it's already `map` or `find`. Other programmers
 will recognise the standard name at once, and a search engine will find it too.
 
-The code so far is in [v3](../code/revisiting-arrays/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/revisiting-arrays/v3).
 
 ## Wrapping up
 

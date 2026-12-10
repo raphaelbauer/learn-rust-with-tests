@@ -27,7 +27,7 @@ book/SUMMARY.md         table of contents: one .md per chapter, file names are f
 book/<chapter>.md       chapter text
 code/<chapter>/vN/      one crate per step of a chapter, package name "<chapter>-vN"
 Cargo.toml              workspace: members = ["code/*/*"], every external crate in [workspace.dependencies]
-scripts/check-code-links.sh   verifies (../code/...) links in the book
+scripts/check-code-links.sh   verifies the book's links to code/ (GitHub URLs, never relative)
 ```
 
 Every folder directly under `code/<chapter>/` **must** be a crate (because of the glob).
@@ -70,7 +70,7 @@ workspace = true
 Each chapter starts with a short intro and a line linking to its code:
 
 ```markdown
-**[The code for this chapter lives here](../code/hello-world)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/hello-world)**
 ```
 
 Then it moves in small iterations. Each iteration uses these headings (`##` or `###`, whichever fits):
@@ -82,7 +82,7 @@ Then it moves in small iterations. Each iteration uses these headings (`##` or `
 5. `Refactor`
 
 At the end of an iteration, point to the crate that holds that state, e.g.
-`The code so far is in [v3](../code/hello-world/v3).`
+`The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/hello-world/v3).`
 
 Finish with `## Wrapping up`: what we learned, in Rust terms and TDD terms.
 
@@ -210,3 +210,6 @@ to avoid waiting on the build-directory lock.
   the 404 page needs). Keep `site-url` out of `book.toml` so `mdbook serve` keeps working at `/`.
 - GitHub Actions warns about actions that still run on Node.js 20. checkout@v7, upload-pages-artifact@v5,
   deploy-pages@v5 and rust-cache@v2 (≥ 2.8) run on Node 24. Check `runs.using` in an action's `action.yml`.
+- The website holds only `book/`, so links from chapters to `code/` must be absolute GitHub URLs
+  (`https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/...`). Relative `../code/` links work on
+  GitHub but 404 online. `check-code-links.sh` rejects them.

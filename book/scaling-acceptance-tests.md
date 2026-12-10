@@ -1,6 +1,6 @@
 # Scaling acceptance tests
 
-**[The code for this chapter lives here](../code/scaling-acceptance-tests)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/scaling-acceptance-tests)**
 
 In the [previous chapter](intro-to-acceptance-tests.md) we wrote acceptance tests after the code was
 done, to prove that it worked. This chapter turns that around. We'll use acceptance tests to *drive*
@@ -542,7 +542,7 @@ async fn main() -> std::io::Result<()> {
 }
 ```
 
-The code is in [v1](../code/scaling-acceptance-tests/v1). As in the rest of the book, the crate's name
+The code is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/scaling-acceptance-tests/v1). As in the rest of the book, the crate's name
 ends in `v1`. In a real project it would just be `greeter`.
 
 ## Stepping back
@@ -759,7 +759,7 @@ async fn greets_people_by_name() {
 
 It passes, and it doesn't need Docker, a network or even a millisecond.
 
-The code is in [v2](../code/scaling-acceptance-tests/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/scaling-acceptance-tests/v2).
 
 ## What made that easy
 
@@ -911,7 +911,7 @@ async fn greeter_server_greets_people() {
 }
 ```
 
-The code is in [v3](../code/scaling-acceptance-tests/v3).
+The code is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/scaling-acceptance-tests/v3).
 
 ## A gRPC server
 
@@ -1473,7 +1473,7 @@ logging in, is another. Edge cases are not, and neither are small variations of 
 already has an acceptance test: a unit test on the domain code gives you the same confidence for a
 fraction of the cost.
 
-The code is in [v4](../code/scaling-acceptance-tests/v4).
+The code is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/scaling-acceptance-tests/v4).
 
 ## A new feature: cursing
 
@@ -1704,7 +1704,7 @@ pub fn greet(name: &str) -> String {
 It passes, and both servers follow the new rule without any further work, because they both call the
 same domain function.
 
-The code is in [v5](../code/scaling-acceptance-tests/v5).
+The code is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/scaling-acceptance-tests/v5).
 
 ## Wrapping up
 

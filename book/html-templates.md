@@ -1,6 +1,6 @@
 # Templating
 
-**[The code for this chapter lives here](../code/blogrenderer)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/blogrenderer)**
 
 A web page doesn't have to be a JavaScript application. Blogs, documentation, shop listings and admin
 screens are mostly *documents*: some data poured into HTML. A program that reads the data, fills in
@@ -144,7 +144,7 @@ No template engine yet, and that's on purpose. We've proved the shape of the API
 post go in, a `Result` comes out) with one line of code. The template engine can come once the tests
 tell us we need it.
 
-The code so far is in [v1](../code/blogrenderer/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/blogrenderer/v1).
 
 ## Description and tags
 
@@ -341,7 +341,7 @@ Cargo also notices when the file changes and rebuilds.
 > **Coming from Go:** in Go you'd reach for `//go:embed` to bake templates into the binary. askama
 > does that for you as a side effect of compiling them.
 
-The code so far is in [v2](../code/blogrenderer/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/blogrenderer/v2).
 
 ## Snapshot tests
 
@@ -588,7 +588,7 @@ Tags: <ul><li>rust</li><li>tdd</li></ul>
 (Inside a Cargo workspace the `source` path is relative to the workspace root, so yours may look
 different. That doesn't matter: insta compares the content below the second `---`, not the header.)
 
-The code so far is in [v3](../code/blogrenderer/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/blogrenderer/v3).
 
 ## How fast is it?
 
@@ -736,7 +736,7 @@ whatever else the laptop is doing (the browser, the fan, other builds) makes tha
 benchmarks to spot big changes: a factor of two, or a jump from nanoseconds to microseconds. Don't
 chase single-digit percentages on a busy machine.
 
-The code so far is in [v4](../code/blogrenderer/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/blogrenderer/v4).
 
 ## An index page
 
@@ -1002,7 +1002,7 @@ The index doesn't override the `title` block, so its `<title>` is the base's def
 Each template is checked against its struct at compile time. If someone renames `index.html`, or a
 field it uses, the build fails before any test runs.
 
-The code so far is in [v5](../code/blogrenderer/v5).
+The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/blogrenderer/v5).
 
 ## Rendering the markdown body
 
@@ -1260,7 +1260,7 @@ real work and filling in the template barely was. It's also nothing to worry abo
 post, one core renders over three million posts a second. If it ever matters, you know where the time
 goes: you could convert each body once, when the posts are loaded, rather than on every request.
 
-The code so far is in [v6](../code/blogrenderer/v6).
+The code so far is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/blogrenderer/v6).
 
 ## Wrapping up
 

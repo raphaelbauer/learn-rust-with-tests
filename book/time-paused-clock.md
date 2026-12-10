@@ -1,6 +1,6 @@
 # Revisiting time with a paused clock
 
-**[The code for this chapter lives here](../code/time-paused-clock)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/time-paused-clock)**
 
 In [the time chapter](time.md), the command line app learned to announce the blinds. Its tests never
 wait for anything. They check *what* gets scheduled: `TexasHoldem` asks a `BlindAlerter` for an alert
@@ -37,7 +37,7 @@ That's enough to begin with. The rest we'll find out by running tests.
 
 ## The code so far
 
-We continue from [time v3](../code/time/v3). The alerter in `src/blind_alerter.rs` looks like this:
+We continue from [time v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/time/v3). The alerter in `src/blind_alerter.rs` looks like this:
 
 ```rust
 pub fn print_alerts_to<W>(out: W) -> impl BlindAlerter
@@ -194,7 +194,7 @@ real game's schedule can stretch past the ninety-minute mark. Tests this slow do
 sooner or later someone marks them `#[ignore]`, or swaps minutes for milliseconds, and then the test
 is about a game nobody plays.
 
-The code so far is in [v1](../code/time-paused-clock/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/time-paused-clock/v1).
 
 ## Pausing the clock
 
@@ -271,7 +271,7 @@ that another task has finished its work by then. The 6-second version passes bec
 due a whole second earlier. It doesn't prove the alert arrives at 5 s, only that it arrives
 somewhere before 6 s.
 
-With the 6-second sleep back in place, the code so far is in [v2](../code/time-paused-clock/v2).
+With the 6-second sleep back in place, the code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/time-paused-clock/v2).
 
 ## Listen to the test
 
@@ -469,7 +469,7 @@ which amounts get scheduled at which offsets, for a given number of players. The
 at all. The paused clock fills a different gap: it checks that the mechanism that does the waiting
 actually works.
 
-The code so far is in [v3](../code/time-paused-clock/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/time-paused-clock/v3).
 
 ## Wrapping up
 

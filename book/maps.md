@@ -1,6 +1,6 @@
 # Maps
 
-**[The code for this chapter lives here](../code/maps)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/maps)**
 
 Arrays, slices and vectors keep values in order, and you find a value by its position. Often you
 want to find a value by a **key** instead: a user by their name, a price by its product code, a
@@ -197,7 +197,7 @@ method that returns a reference usually returns something from inside its own st
 > dictionary's own memory. The lifetime is how the compiler proves that the view is still valid
 > whenever you use it.
 
-The code so far is in [v1](../code/maps/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/maps/v1).
 
 ## Searching for a word that isn't there
 
@@ -349,7 +349,7 @@ fn errors_explain_what_went_wrong() {
 formatter. We also derive `Clone`, `Copy` and `Eq`: a variant without data is as cheap to copy as
 a number.
 
-The code so far is in [v2](../code/maps/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/maps/v2).
 
 ## Adding words
 
@@ -485,7 +485,7 @@ fn assert_definition(dictionary: &Dictionary, word: &str, definition: &str) {
 }
 ```
 
-The code so far is in [v3](../code/maps/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/maps/v3).
 
 ## Adding a word twice
 
@@ -658,7 +658,7 @@ It passes the same tests. You'll see `entry` a lot in Rust code, especially in t
 `map.entry(key).or_insert(0)` for counting things. For our dictionary, the `contains_key` version
 reads more plainly, so we keep it.
 
-The code so far is in [v4](../code/maps/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/maps/v4).
 
 ## Updating definitions
 
@@ -721,7 +721,7 @@ pub fn update(&mut self, word: &str, definition: &str) {
 That was easy, but `update` now has the mirror image of the problem `add` had: give it a word
 that isn't in the dictionary and it quietly adds it.
 
-The code so far is in [v5](../code/maps/v5).
+The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/maps/v5).
 
 ## Updating a word that isn't there
 
@@ -830,7 +830,7 @@ something that doesn't exist" are different situations, and a caller may want to
 differently. A web app might show an empty search page for the first and a validation message for
 the second. Precise errors cost one line each in an enum, and they save callers from guessing.
 
-The code so far is in [v6](../code/maps/v6).
+The code so far is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/maps/v6).
 
 ## Deleting words
 
@@ -950,7 +950,7 @@ pub fn delete(&mut self, word: &str) -> Result<(), DictionaryError> {
 
 `Some(_)` matches any `Some` and ignores what's inside, since we don't need the old definition.
 
-The final code is in [v7](../code/maps/v7).
+The final code is in [v7](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/maps/v7).
 
 ## Wrapping up
 

@@ -1,6 +1,6 @@
 # Reflection
 
-**[The code for this chapter lives here](../code/reflection)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reflection)**
 
 Here's a puzzle: write a function `walk(x, f)` that takes some value `x` and calls `f` once for
 every string it can find inside `x`, however deeply the strings are buried in structs, lists, maps
@@ -241,7 +241,7 @@ fn walks_every_string() {
   you which one. Unlike Go's `t.Run`, the loop stops at the first failing case, so keep each case
   small.
 
-The code so far is in [v1](../code/reflection/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reflection/v1).
 
 ## A struct with two string fields
 
@@ -381,7 +381,7 @@ as the trait is yours.
 We only implemented `u32`, because that's the only number type a test needs. `i64`, `f64` and
 friends would each need the same empty implementation.
 
-The code so far is in [v2](../code/reflection/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reflection/v2).
 
 ## Nested structs
 
@@ -467,7 +467,7 @@ That's it, and the test passes. `Person` walks its `profile` field, and `Profile
 itself. The recursion that the Go version had to write explicitly, with `walk` calling itself, is
 spread across the implementations here. Each type only knows about its own fields.
 
-The code so far is in [v3](../code/reflection/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reflection/v3).
 
 ## Pointers
 
@@ -681,7 +681,7 @@ to walk.
 > points to, and a `nil` pointer would make it panic. In Rust, "might be missing" is a different
 > type, `Option`, and the compiler makes us handle the empty case.
 
-The code so far is in [v4](../code/reflection/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reflection/v4).
 
 ## Slices and arrays
 
@@ -806,7 +806,7 @@ impl<T: Walk, const N: usize> Walk for [T; N] {
 One implementation, every array length. All three collection types share the single loop in the
 slice implementation.
 
-The code so far is in [v5](../code/reflection/v5).
+The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reflection/v5).
 
 ## Maps
 
@@ -939,7 +939,7 @@ Clear enough. Put `"Baa"` back.
 > with a sorted `want`. And if your program needs a predictable order, use a `BTreeMap`, which keeps
 > its keys sorted.
 
-The code so far is in [v6](../code/reflection/v6).
+The code so far is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reflection/v6).
 
 ## Channels
 
@@ -1131,7 +1131,7 @@ write all those implementations. Macros are where we're going next.
 
 All tests pass.
 
-The code so far is in [v7](../code/reflection/v7).
+The code so far is in [v7](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reflection/v7).
 
 ## Cutting the boilerplate with a macro
 
@@ -1197,7 +1197,7 @@ without any runtime reflection. Writing one needs its own crate of type `proc-ma
 the `syn` and `quote` crates, which is beyond this chapter. Now you know what's going on when you
 use one.
 
-The code so far is in [v8](../code/reflection/v8).
+The code so far is in [v8](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/reflection/v8).
 
 ## What about `Any`?
 

@@ -1,6 +1,6 @@
 # JSON, routing and embedding
 
-**[The code for this chapter lives here](../code/json)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/json)**
 
 [In the previous chapter](http-server.md) we built a web server that records wins and tells you a
 player's score. The product owner has been playing with it and wants more: a new endpoint, `/league`,
@@ -8,7 +8,7 @@ that lists every player the server knows about, as JSON.
 
 ## The code so far
 
-We continue from where the last chapter stopped ([http-server v5](../code/http-server/v5)). The heart
+We continue from where the last chapter stopped ([http-server v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/http-server/v5)). The heart
 of it is the `PlayerStore` trait and the function that builds our router:
 
 ```rust
@@ -101,7 +101,7 @@ does for us, because we'll keep adding routes to it.
 > constructor so it's built only once. `player_server` has been "the constructor" from the start.
 > Path parameters such as `{name}` are built in too, so there's no `strings.TrimPrefix` to clean up.
 
-The code so far is in [v1](../code/json/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/json/v1).
 
 ## Embedding
 
@@ -353,7 +353,7 @@ Notice the pairs: `Serialize` and `Deserialize`, `to_string` and `from_str`. ser
 `to_writer` and `from_reader` for any `std::io::Write` and `std::io::Read`, which will come in handy
 in the next chapter.
 
-The code so far is in [v2](../code/json/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/json/v2).
 
 ## Write the test first
 
@@ -504,7 +504,7 @@ fn league_from(body: &str) -> Vec<Player> {
 
 `#[track_caller]` makes a parse failure point at the line in the test that called the helper.
 
-The code so far is in [v3](../code/json/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/json/v3).
 
 ## Write the test first
 
@@ -577,7 +577,7 @@ assert_content_type(&response, JSON_CONTENT_TYPE);
 assert_eq!(league_from(&body_text(response).await), wanted_league);
 ```
 
-The code so far is in [v4](../code/json/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/json/v4).
 
 ## Back to the in-memory store
 
@@ -681,7 +681,7 @@ date: Thu, 10 Dec 2026 08:33:56 GMT
 [{"name":"Pepper","wins":2},{"name":"Chris","wins":1}]
 ```
 
-The code so far is in [v5](../code/json/v5).
+The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/json/v5).
 
 ## Wrapping up
 

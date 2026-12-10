@@ -114,7 +114,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 mdbook build
-./scripts/check-code-links.sh           # every (../code/…) link in the book points to a real crate
+./scripts/check-code-links.sh           # every code link in the book points to a real crate on GitHub
 ```
 
 ## Contributing

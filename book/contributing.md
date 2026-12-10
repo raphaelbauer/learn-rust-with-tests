@@ -54,12 +54,12 @@ and explain the idea your own way, for Rust.
 Start from the [Chapter Template](template.md). In short:
 
 1. A title, a short introduction, and a link to the chapter's code, for example
-   `**[The code for this chapter lives here](../code/<chapter>)**`.
+   `**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/<chapter>)**`.
 2. Small iterations, each using the TDD headings: *Write the test first*, *Try to run the test*,
    *Make it compile, then watch it fail*,
    *Write enough code to make it pass*, *Refactor*.
 3. At the end of each iteration, a pointer to the crate with that state:
-   `The code so far is in [vN](../code/<chapter>/vN).`
+   `The code so far is in [vN](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/<chapter>/vN).`
 4. A `## Wrapping up` section: what the reader learned, about Rust and about TDD.
 
 The [Hello, World](hello-world.md) chapter is the reference for tone and depth.
@@ -133,8 +133,9 @@ mdbook build
 While you work on a chapter, it's quicker to check only your own crates by passing them with `-p`,
 for example `cargo test -p hello-world-v1 -p hello-world-v2`.
 
-`check-code-links.sh` finds every link of the form `(../code/…)` in the book and fails if the folder
-it points to doesn't exist. It catches the classic mistake of linking to `v4` when the chapter only
-has three steps.
+Code links point at GitHub, because the online book contains only the chapters: a relative link such as
+`(../code/hello-world)` works on GitHub but is broken on the website. `check-code-links.sh` fails on such
+relative links, and on links to code folders that don't exist. That catches the classic mistake of
+linking to `v4` when the chapter only has three steps.
 
 Thank you for helping to make the book better!

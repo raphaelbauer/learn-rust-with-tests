@@ -1,6 +1,6 @@
 # Intro to property based tests
 
-**[The code for this chapter lives here](../code/roman-numerals)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/roman-numerals)**
 
 Converting numbers to Roman numerals is a classic coding kata, and a favourite in job interviews. It's
 a good exercise for TDD because the full problem looks intimidating, but every small piece of it is
@@ -120,7 +120,7 @@ makes the cheat stop working.
 
 Nothing to tidy yet.
 
-The code so far is in [v1](../code/roman-numerals/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/roman-numerals/v1).
 
 ## Two
 
@@ -210,7 +210,7 @@ fn converts_arabic_numbers_to_roman_numerals() {
 
 Adding a case is now a single line.
 
-The code so far is in [v2](../code/roman-numerals/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/roman-numerals/v2).
 
 ## Three
 
@@ -278,7 +278,7 @@ pub fn convert_to_roman(arabic: u16) -> String {
 
 The code now describes what we know about the domain so far. That's all we can ask of it.
 
-The code so far is in [v3](../code/roman-numerals/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/roman-numerals/v3).
 
 ## Four, and the rule about repeating
 
@@ -350,7 +350,7 @@ pub fn convert_to_roman(arabic: u16) -> String {
 we reach 4, we write `IV` and stop. I'm not convinced this will survive the next few numbers, but it
 keeps everything in one shape, and the tests are green.
 
-The code so far is in [v4](../code/roman-numerals/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/roman-numerals/v4).
 
 ## Five
 
@@ -429,7 +429,7 @@ pub fn convert_to_roman(mut arabic: u16) -> String {
 
 I'm fairly confident this handles 6, 7 and 8 already.
 
-The code so far is in [v5](../code/roman-numerals/v5).
+The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/roman-numerals/v5).
 
 ## Six to nine
 
@@ -468,7 +468,7 @@ Add an arm above `5..`:
 
 The code still seems to be hinting at something, but I can't quite see what yet. Let's keep going.
 
-The code so far is in [v6](../code/roman-numerals/v6).
+The code so far is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/roman-numerals/v6).
 
 ## Ten and beyond
 
@@ -564,7 +564,7 @@ The rules of Roman numerals are now written down as data, in one place, and the 
 enough to read in one glance: work through the symbols from biggest to smallest and use each one as
 often as it fits.
 
-The code so far is in [v7](../code/roman-numerals/v7).
+The code so far is in [v7](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/roman-numerals/v7).
 
 ## Forty and fifty
 
@@ -711,7 +711,7 @@ each extra case costs one line, so there's no reason to be stingy.
 
 The algorithm didn't change once while we added all of this. Only the data grew.
 
-The code so far is in [v8](../code/roman-numerals/v8).
+The code so far is in [v8](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/roman-numerals/v8).
 
 ## Going the other way
 
@@ -858,7 +858,7 @@ Swap `&CASES[..4]` for `CASES`, so the test runs every case. All green.
 > **Going further:** this could also be written as a recursive function. Try it, and write a benchmark
 > if you're curious which version is faster.
 
-The code so far is in [v9](../code/roman-numerals/v9).
+The code so far is in [v9](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/roman-numerals/v9).
 
 ## Property-based tests
 
@@ -979,7 +979,7 @@ The example test catches the bug too, of course. Look at what proptest reports, 
 
 Change `if let` back to `while let`, delete the `proptest-regressions` folder, and we're green again.
 
-The code so far is in [v10](../code/roman-numerals/v10).
+The code so far is in [v10](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/roman-numerals/v10).
 
 ### A second property
 
@@ -1090,7 +1090,7 @@ something we care about. Both properties pass.
 If 256 cases don't feel like enough, you can ask for more by putting
 `#![proptest_config(ProptestConfig::with_cases(1000))]` at the top of the `proptest!` block.
 
-The code so far is in [v11](../code/roman-numerals/v11).
+The code so far is in [v11](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/roman-numerals/v11).
 
 ### Further work
 

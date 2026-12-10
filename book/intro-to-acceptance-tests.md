@@ -1,6 +1,6 @@
 # Introduction to acceptance tests
 
-**[The code for this chapter lives here](../code/graceful-shutdown)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/graceful-shutdown)**
 
 Servers don't run forever. You deploy a new version, the platform moves your service to another
 machine, traffic drops and the autoscaler removes a copy. Each time, a running process gets told to
@@ -231,7 +231,7 @@ async fn shutdown_signal() {
 The library name is `graceful_shutdown_v1` because every step of this book lives in its own crate.
 In a real project the crate would just be called something like `greeter`.
 
-The code is in [v1](../code/graceful-shutdown/v1).
+The code is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/graceful-shutdown/v1).
 
 ## Fast feedback and slow feedback
 
@@ -599,7 +599,7 @@ GET http://127.0.0.1:64096 failed: error sending request for url (http://127.0.0
 That's precisely the failure our users would get: the request was cut off. Put the graceful
 shutdown back, and the test passes again.
 
-The code is in [v2](../code/graceful-shutdown/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/graceful-shutdown/v2).
 
 ## A program without grace
 
@@ -678,7 +678,7 @@ reports:
 curl: (52) Empty reply from server
 ```
 
-The code is in [v3](../code/graceful-shutdown/v3).
+The code is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/graceful-shutdown/v3).
 
 ## Was it worth it?
 

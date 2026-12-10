@@ -1,6 +1,6 @@
 # Select
 
-**[The code for this chapter lives here](../code/select)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/select)**
 
 Your next job is a function called `racer`. It gets two URLs, sends an HTTP `GET` to both, and
 returns the URL that answered first. If neither answers within ten seconds, it returns an error.
@@ -355,7 +355,7 @@ Rust does it everywhere.
 > **Coming from Go:** `make_delayed_server` plays the role of `httptest.NewServer`, and the
 > runtime going away replaces `defer server.Close()`.
 
-The code so far is in [v1](../code/select/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/select/v1).
 
 ### Racing instead of measuring
 
@@ -411,7 +411,7 @@ Two things are worth noticing:
 
 The tests still pass, and the code says what we mean.
 
-The code so far is in [v2](../code/select/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/select/v2).
 
 ## Giving up after ten seconds
 
@@ -608,7 +608,7 @@ From ten seconds down to twenty milliseconds.
 > involved, and a fake clock and a real socket don't mix well. We'll look at paused clocks in the
 > chapter about revisiting time.
 
-The code so far is in [v3](../code/select/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/select/v3).
 
 ## Wrapping up
 

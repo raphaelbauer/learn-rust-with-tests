@@ -1,6 +1,6 @@
 # Structs, methods & traits
 
-**[The code for this chapter lives here](../code/structs)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/structs)**
 
 So far every value we've handled was a number, a string or a list of those. Real programs need their
 own types. In this chapter we write a little geometry library and use it to learn how Rust builds
@@ -90,7 +90,7 @@ pub fn perimeter(width: f64, height: f64) -> f64 {
 }
 ```
 
-The test passes. The code is in [v1](../code/structs/v1).
+The test passes. The code is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/structs/v1).
 
 ## Area
 
@@ -128,7 +128,7 @@ mod tests {
 }
 ```
 
-The code is in [v2](../code/structs/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/structs/v2).
 
 ### A word about comparing floats
 
@@ -254,7 +254,7 @@ pub fn area(rectangle: &Rectangle) -> f64 {
 ```
 
 Green again. The signatures now say exactly what they work on. The code is in
-[v3](../code/structs/v3).
+[v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/structs/v3).
 
 ## Circles
 
@@ -478,7 +478,7 @@ precision for your failure messages.
 `perimeter` is still a plain function. That's fine for now. Turning it into a method is a good
 exercise for later.
 
-The code is in [v4](../code/structs/v4).
+The code is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/structs/v4).
 
 ## Refactor
 
@@ -605,7 +605,7 @@ The methods inside `impl Shape for …` don't need `pub`: they're as public as t
 the crate can call `rectangle.area()` once it imports the trait with `use structs::Shape;`, because a
 trait's methods are only available where the trait is in scope.
 
-The tests pass. The code is in [v5](../code/structs/v5).
+The tests pass. The code is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/structs/v5).
 
 ### Saying it out loud
 
@@ -724,7 +724,7 @@ which number is the width and which is the expected area.
 A table pays off when many cases share one recipe, as our shapes do. When each check needs its own
 setup or its own kind of assertion, a table only gets in the way, and separate tests read better.
 
-The code is in [v6](../code/structs/v6).
+The code is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/structs/v6).
 
 ## Triangles
 
@@ -823,7 +823,7 @@ impl Shape for Triangle {
 }
 ```
 
-Green. The code is in [v7](../code/structs/v7).
+Green. The code is in [v7](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/structs/v7).
 
 ## Refactor
 
@@ -971,7 +971,7 @@ Put the `72.0` back.
 > `area`. If you need each case to be reported on its own, write a separate `#[test]` function per
 > case.
 
-The code is in [v8](../code/structs/v8).
+The code is in [v8](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/structs/v8).
 
 ## Wrapping up
 

@@ -1,6 +1,6 @@
 # Generics
 
-**[The code for this chapter lives here](../code/generics)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/generics)**
 
 You've been using generic types since the first chapters: `Vec<i32>`, `Option<String>`,
 `Result<Post, PostError>`. This time you're on the other side, writing generic code yourself. Two
@@ -88,7 +88,7 @@ got 1, want 2
 Line 4 is the `panic!` inside the helper, the same for every failing test. Put the attribute on every
 assertion helper you write.
 
-The code so far is in [v1](../code/generics/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/generics/v1).
 
 ### Asserting on strings
 
@@ -244,7 +244,7 @@ The v2 crate keeps both cases as tests that *expect* the panic, so the flaws are
 > and reflection can compare them. Rust has no runtime reflection, so `dyn Any` is even more
 > limited. That's on purpose: for "works with many types", Rust wants you to use generics.
 
-The code so far is in [v2](../code/generics/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/generics/v2).
 
 ## Generic assertion helpers
 
@@ -508,7 +508,7 @@ without any extra work, because `Option<i32>` is `PartialEq` and `Debug` wheneve
 generic helper is already paying off. In `assert_equal(stack.pop(), None)`, the compiler works out
 from the first argument that this `None` is an `Option<i32>`.
 
-The code so far is in [v3](../code/generics/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/generics/v3).
 
 ### Spot the duplication
 
@@ -746,7 +746,7 @@ turbofish:
 > **Coming from Go:** `Stack::<String>::new()` is the Rust spelling of `NewStack[string]()`. Both
 > languages infer type parameters where they can, and both let you write them out when they can't.
 
-The code so far is in [v4](../code/generics/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/generics/v4).
 
 ## Wrapping up
 

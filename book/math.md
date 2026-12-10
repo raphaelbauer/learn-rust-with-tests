@@ -1,6 +1,6 @@
 # Maths
 
-**[The code for this chapter lives here](../code/math)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/math)**
 
 Most programming jobs need surprisingly little maths. This chapter is the exception. We're going to
 use the trigonometry you may have sworn off after school to draw a clock: not a digital one, but an
@@ -189,7 +189,7 @@ Green.
 
 There's hardly any code to refactor.
 
-The code so far is in [v1](../code/math/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/math/v1).
 
 ## More test cases
 
@@ -449,7 +449,7 @@ Our multiplication happens to round the same way as the expected values in the t
 and we shouldn't rely on it. We'll need a better way to compare floats very soon. For now, change the
 formula back to the multiplication.
 
-The code so far is in [v2](../code/math/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/math/v2).
 
 ## A point on the unit circle
 
@@ -564,7 +564,7 @@ earlier chapters, they don't need `#[track_caller]`: a failure is already report
 
 I'm happy with this.
 
-The code so far is in [v3](../code/math/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/math/v3).
 
 ## Scale, flip and translate
 
@@ -635,7 +635,7 @@ pub fn second_hand(t: Time) -> Point {
 }
 ```
 
-The code so far is in [v4](../code/math/v4).
+The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/math/v4).
 
 ## Drawing the clock
 
@@ -744,7 +744,7 @@ cargo run > clock.svg
 
 Open `clock.svg` in a browser, and you'll see a clock face with a single red hand.
 
-The code so far is in [v5](../code/math/v5).
+The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/math/v5).
 
 ### Refactor
 
@@ -1020,7 +1020,7 @@ The old `second_hand(t) -> Point` function and its acceptance tests are gone. Th
 by `svg_writer` and a better acceptance test. Now *that's* an acceptance test: it checks what the
 user actually gets, a valid SVG with a line in the right place, without caring how we produce it.
 
-The code so far is in [v6](../code/math/v6).
+The code so far is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/math/v6).
 
 ## The minute hand
 
@@ -1197,7 +1197,7 @@ fn angle_to_point(angle: f64) -> Point {
 }
 ```
 
-The code so far is in [v7](../code/math/v7).
+The code so far is in [v7](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/math/v7).
 
 ## Drawing the minute hand
 
@@ -1259,7 +1259,7 @@ fn make_hand(p: Point, length: f64) -> Point {
 }
 ```
 
-The code so far is in [v8](../code/math/v8).
+The code so far is in [v8](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/math/v8).
 
 ## The hour hand
 
@@ -1386,7 +1386,7 @@ fn hours_in_radians(t: Time) -> f64 {
 
 Green, thanks to the tolerance in `roughly_equal_float`.
 
-The code so far is in [v9](../code/math/v9).
+The code so far is in [v9](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/math/v9).
 
 ## The hour hand's point
 
@@ -1499,7 +1499,7 @@ stay an `f64`.
 As a bonus, if you ever want to build a really strange clock, say with a 20-second minute, these
 constants are one step away from becoming parameters.
 
-The code so far is in [v10](../code/math/v10).
+The code so far is in [v10](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/math/v10).
 
 ## Wrapping up
 

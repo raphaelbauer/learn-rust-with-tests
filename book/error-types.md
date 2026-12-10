@@ -1,6 +1,6 @@
 # Error types
 
-**[The code for this chapter lives here](../code/error-types)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/error-types)**
 
 An error that is only a sentence is hard to work with. People can read it, but code can't do much
 with it. This chapter turns errors into **types** that carry data, and shows how that makes your
@@ -103,7 +103,7 @@ running 1 test
 test tests::returns_an_error_when_the_status_is_not_200 ... ok
 ```
 
-The code is in [v1](../code/error-types/v1).
+The code is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/error-types/v1).
 
 ## What the test is telling us
 
@@ -251,7 +251,7 @@ Look at what changed:
 - The test now shows a caller how to react to this error: downcast it and read the fields.
 - It's still an ordinary error. You can return it with `?`, print it or log it like any other.
 
-The code is in [v2](../code/error-types/v2).
+The code is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/error-types/v2).
 
 ## Letting the compiler help
 
@@ -495,7 +495,7 @@ test tests::returns_a_fetch_error_when_the_request_cannot_be_sent ... ok
 test tests::returns_an_error_when_the_status_is_not_200 ... ok
 ```
 
-The code is in [v3](../code/error-types/v3).
+The code is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/error-types/v3).
 
 ## When all you have is `dyn Error`
 

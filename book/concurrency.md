@@ -1,6 +1,6 @@
 # Concurrency
 
-**[The code for this chapter lives here](../code/concurrency)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/concurrency)**
 
 A teammate wrote a function that checks whether a list of websites is up. It's in production and
 it works, but people are complaining that it's slow. You've been asked to speed it up without
@@ -155,7 +155,7 @@ The three numbers are a lower bound, the best estimate and an upper bound. One c
 `check_websites` takes about **2.36 seconds**: 100 websites times 20 milliseconds, one after the
 other. The warning just says that criterion needed longer than it planned. That's fine for us.
 
-The code so far is in [v1](../code/concurrency/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/concurrency/v1).
 
 ## Write enough code to make it pass
 
@@ -437,7 +437,7 @@ check_websites          time:   [25.421 ms 25.588 ms 25.882 ms]
 From 2.36 seconds to about 25 milliseconds: almost a hundred times faster. Criterion remembered the
 previous run and worked out the change for us.
 
-The code so far is in [v2](../code/concurrency/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/concurrency/v2).
 
 ## Letting threads borrow
 
@@ -599,7 +599,7 @@ check_websites          time:   [25.612 ms 25.908 ms 26.685 ms]
 
 Same speed, less cloning, and a more flexible API.
 
-The code so far is in [v3](../code/concurrency/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/concurrency/v3).
 
 ## Wrapping up
 

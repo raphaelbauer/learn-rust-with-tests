@@ -1,6 +1,6 @@
 # Working without mocks
 
-**[The code for this chapter lives here](../code/working-without-mocks)**
+**[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/working-without-mocks)**
 
 In the [Mocking](mocking.md) chapter you wrote spies by hand, and they were exactly what that
 chapter needed: a countdown that sleeps is hard to test without one. This chapter is about what
@@ -225,7 +225,7 @@ are two more tests in the same style: one checks that we can't schedule a lasagn
 tomatoes in the cupboard, the other that we're only offered recipes we have everything for. They
 all pass.
 
-The code so far is in [v1](../code/working-without-mocks/v1).
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/working-without-mocks/v1).
 
 ## Where stubs and spies hurt
 
@@ -609,7 +609,7 @@ pantry works.
 
 All seven tests pass.
 
-The code so far is in [v2](../code/working-without-mocks/v2).
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/working-without-mocks/v2).
 
 ## The real pantry
 
@@ -808,7 +808,7 @@ fn sorted(mut ingredients: Vec<Ingredient>) -> Vec<Ingredient> {
 
 Both pantries now pass the same contract, and all eight tests are green.
 
-The code so far is in [v3](../code/working-without-mocks/v3).
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/working-without-mocks/v3).
 
 This small episode is how contracts work in a real project. Your understanding of a dependency
 changes all the time. Its owners fix a bug, a colleague mentions an odd corner, production
@@ -958,7 +958,7 @@ fn scheduling_fails_when_the_pantry_cannot_be_read() {
 }
 ```
 
-The code is in [v4](../code/working-without-mocks/v4).
+The code is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/working-without-mocks/v4).
 
 Use decorators with care. An override is a stub hiding inside a fake: it's an ad-hoc claim about
 the dependency that no contract checks. "Removing can fail after reading succeeded" is a safe claim
