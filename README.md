@@ -2,6 +2,8 @@
 
 Learn Rust by writing tests first.
 
+**Read the book online: https://raphaelbauer.github.io/learn-rust-with-tests/**
+
 This repository contains a book, written in Markdown and built with [mdBook](https://rust-lang.github.io/mdBook/),
 plus all of the code that goes with it. Every chapter introduces a Rust feature or library *because a test needs it*,
 then uses the red → green → refactor loop to build something with it.
@@ -43,7 +45,9 @@ See [`book/SUMMARY.md`](book/SUMMARY.md). In short:
 
 ## Reading the book
 
-The chapters are plain Markdown in [`book/`](book/) and read fine on GitHub. For the nicer HTML version:
+The easiest way is online at https://raphaelbauer.github.io/learn-rust-with-tests/.
+
+The chapters are plain Markdown in [`book/`](book/) and read fine on GitHub too. To build the HTML version yourself:
 
 ```sh
 cargo install mdbook
@@ -53,12 +57,12 @@ mdbook build            # static HTML in book-out/
 
 ### Publishing the book
 
-CI publishes the book to GitHub Pages on every push to `main`, after the code tests and the book build
-pass (the `deploy` job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Set it up once:
+CI publishes the book to https://raphaelbauer.github.io/learn-rust-with-tests/ on every push to `main`,
+after the code tests and the book build pass (the `deploy` job in
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
-1. Push the repository to GitHub.
-2. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
-3. Push to `main`. The book appears at `https://<user>.github.io/<repository>/`.
+In a fork, set it up once: open **Settings → Pages**, set **Source** to **GitHub Actions** and push to
+`main`. The book then appears at `https://<user>.github.io/<repository>/`.
 
 Pull requests build and check the book but never publish it. With a custom domain, change
 `MDBOOK_OUTPUT__HTML__SITE_URL` in the workflow to `/`.

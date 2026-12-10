@@ -208,3 +208,5 @@ to avoid waiting on the build-directory lock.
   downloads the prebuilt mdBook binary pinned by `MDBOOK_VERSION`; bump it together with the local mdbook.
   mdBook reads config overrides from env vars (`MDBOOK_OUTPUT__HTML__SITE_URL` sets `output.html.site-url`, which
   the 404 page needs). Keep `site-url` out of `book.toml` so `mdbook serve` keeps working at `/`.
+- GitHub Actions warns about actions that still run on Node.js 20. checkout@v7, upload-pages-artifact@v5,
+  deploy-pages@v5 and rust-cache@v2 (≥ 2.8) run on Node 24. Check `runs.using` in an action's `action.yml`.
