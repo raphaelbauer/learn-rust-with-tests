@@ -192,3 +192,15 @@ to avoid waiting on the build-directory lock.
   tests. Target the criterion bench: `cargo bench -p iteration-v3 --bench repeat -- --quick`.
 - Last full verification (2026-12-10): 165 crates; fmt and clippy clean; 741 tests pass; the 7 Docker
   tests pass via `scripts/docker-tests.sh`; line coverage is 92.7% (`cargo llvm-cov`).
+- **Postgres in testcontainers:** the image logs "database system is ready to accept connections" twice. The first comes from a
+  temporary init server (Unix socket only, on stdout), the second from the real one (on stderr). Wait with
+  `LogWaitStrategy::stdout_or_stderr("database system is ready to accept connections").with_times(2)`.
+  Waiting once on stdout gives `ConnectionReset`.
+- sqlx 0.9: `query*` and `raw_sql` take `impl SqlSafeStr`, which only `&'static str` (so `include_str!` works) and
+  `AssertSqlSafe(..)` implement. A `format!` string is refused at compile time.
+- sqlx transactions: write `&mut *tx` (not `&mut tx`). `commit` takes `self`, and dropping a transaction rolls it back.
+- Postgres has no unsigned integers, so sqlx refuses `u32`. `SELECT 1 + 1` is `INT4` and decodes as `i32`, not `i64`.
+- Map constraint violations by **constraint name** (`db_err.constraint()`), not just `is_unique_violation()`, when a
+  table has several unique constraints.
+- A `[dependencies]` entry used only in `#[cfg(test)]` code triggers `cargo::unused_dependencies`. Make it a dev-dependency.
+- `std::assert_matches` isn't stable on 1.100. Use `assert!(matches!(x, …), "got {x:?}")`.
