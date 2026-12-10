@@ -1,0 +1,27 @@
+[package]
+name = "time-paused-clock-v2"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "time-paused-clock-v2-webserver"
+path = "src/bin/webserver.rs"
+
+[[bin]]
+name = "time-paused-clock-v2-cli"
+path = "src/bin/cli.rs"
+
+[dependencies]
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+http-body-util = { workspace = true }
+tempfile = { workspace = true }
+tower = { workspace = true }
+
+[lints]
+workspace = true

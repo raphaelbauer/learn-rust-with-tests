@@ -1,0 +1,104 @@
+/// A value whose strings can be visited one by one.
+pub trait Walk {
+    /// Calls `f` for every string inside `self`.
+    fn walk(&self, f: &mut dyn FnMut(&str));
+}
+
+/// Calls `f` for every string inside `x`.
+pub fn walk(x: &dyn Walk, f: &mut dyn FnMut(&str)) {
+    x.walk(f);
+}
+
+impl Walk for String {
+    fn walk(&self, f: &mut dyn FnMut(&str)) {
+        f(self);
+    }
+}
+
+impl Walk for u32 {
+    fn walk(&self, _f: &mut dyn FnMut(&str)) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Named {
+        name: String,
+    }
+
+    impl Walk for Named {
+        fn walk(&self, f: &mut dyn FnMut(&str)) {
+            self.name.walk(f);
+        }
+    }
+
+    struct NameAndCity {
+        name: String,
+        city: String,
+    }
+
+    impl Walk for NameAndCity {
+        fn walk(&self, f: &mut dyn FnMut(&str)) {
+            self.name.walk(f);
+            self.city.walk(f);
+        }
+    }
+
+    struct NameAndAge {
+        name: String,
+        age: u32,
+    }
+
+    impl Walk for NameAndAge {
+        fn walk(&self, f: &mut dyn FnMut(&str)) {
+            self.name.walk(f);
+            self.age.walk(f);
+        }
+    }
+
+    struct Case {
+        name: &'static str,
+        input: Box<dyn Walk>,
+        expected_calls: Vec<&'static str>,
+    }
+
+    #[test]
+    fn walks_every_string() {
+        let cases = vec![
+            Case {
+                name: "struct with one string field",
+                input: Box::new(Named {
+                    name: "Chris".to_string(),
+                }),
+                expected_calls: vec!["Chris"],
+            },
+            Case {
+                name: "struct with two string fields",
+                input: Box::new(NameAndCity {
+                    name: "Chris".to_string(),
+                    city: "London".to_string(),
+                }),
+                expected_calls: vec!["Chris", "London"],
+            },
+            Case {
+                name: "struct with non string field",
+                input: Box::new(NameAndAge {
+                    name: "Chris".to_string(),
+                    age: 33,
+                }),
+                expected_calls: vec!["Chris"],
+            },
+        ];
+
+        for case in cases {
+            let mut got = Vec::new();
+
+            walk(case.input.as_ref(), &mut |input| {
+                got.push(input.to_string())
+            });
+
+            assert_eq!(got, case.expected_calls, "{}", case.name);
+        }
+    }
+}

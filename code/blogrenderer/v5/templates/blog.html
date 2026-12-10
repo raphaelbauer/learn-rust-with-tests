@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}{{ post.title }}{% endblock %}
+
+{% block content %}
+<h1>{{ post.title }}</h1>
+
+<p>{{ post.description }}</p>
+
+Tags: <ul>{% for tag in post.tags %}<li>{{ tag }}</li>{% endfor %}</ul>
+{% endblock %}

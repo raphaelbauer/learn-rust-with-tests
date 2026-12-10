@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}Test-first notes{% endblock %}</title>
+</head>
+<body>
+<nav>
+    <a href="/">home</a>
+    <a href="/about">about</a>
+    <a href="/archive">archive</a>
+</nav>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>
+    <p>Every post on this site was written test-first.</p>
+</footer>
+</body>
+</html>

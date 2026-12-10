@@ -1,0 +1,26 @@
+---
+source: code/blogrenderer/v6/tests/renderer.rs
+expression: html
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Test-first notes</title>
+</head>
+<body>
+<nav>
+    <a href="/">home</a>
+    <a href="/about">about</a>
+    <a href="/archive">archive</a>
+</nav>
+<main>
+
+<ol><li><a href="/post/hello-world">Hello World</a></li><li><a href="/post/hello-world-2">Hello World 2</a></li></ol>
+
+</main>
+<footer>
+    <p>Every post on this site was written test-first.</p>
+</footer>
+</body>
+</html>

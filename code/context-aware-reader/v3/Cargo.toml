@@ -1,0 +1,11 @@
+[package]
+name = "context-aware-reader-v3"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+tokio-util = { workspace = true }
+
+[lints]
+workspace = true

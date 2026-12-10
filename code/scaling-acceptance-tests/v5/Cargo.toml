@@ -1,0 +1,32 @@
+[package]
+name = "scaling-acceptance-tests-v5"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "scaling-acceptance-tests-v5-httpserver"
+path = "src/bin/httpserver.rs"
+
+[[bin]]
+name = "scaling-acceptance-tests-v5-grpcserver"
+path = "src/bin/grpcserver.rs"
+
+[dependencies]
+axum = { workspace = true }
+prost = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
+tonic = { workspace = true }
+tonic-prost = { workspace = true }
+
+[dev-dependencies]
+testcontainers = { workspace = true }
+
+[build-dependencies]
+protoc-bin-vendored = { workspace = true }
+tonic-prost-build = { workspace = true }
+
+[lints]
+workspace = true

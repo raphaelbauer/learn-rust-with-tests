@@ -1,0 +1,15 @@
+[package]
+name = "select-v3"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+reqwest = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+axum = { workspace = true }
+
+[lints]
+workspace = true

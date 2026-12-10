@@ -1,0 +1,83 @@
+/// A Roman numeral symbol and the value it stands for.
+struct RomanNumeral {
+    value: u16,
+    symbol: &'static str,
+}
+
+/// Every symbol we know about, from the largest value to the smallest.
+#[rustfmt::skip]
+const ALL_ROMAN_NUMERALS: [RomanNumeral; 13] = [
+    RomanNumeral { value: 1000, symbol: "M" },
+    RomanNumeral { value: 900, symbol: "CM" },
+    RomanNumeral { value: 500, symbol: "D" },
+    RomanNumeral { value: 400, symbol: "CD" },
+    RomanNumeral { value: 100, symbol: "C" },
+    RomanNumeral { value: 90, symbol: "XC" },
+    RomanNumeral { value: 50, symbol: "L" },
+    RomanNumeral { value: 40, symbol: "XL" },
+    RomanNumeral { value: 10, symbol: "X" },
+    RomanNumeral { value: 9, symbol: "IX" },
+    RomanNumeral { value: 5, symbol: "V" },
+    RomanNumeral { value: 4, symbol: "IV" },
+    RomanNumeral { value: 1, symbol: "I" },
+];
+
+/// Converts an Arabic number into a Roman numeral.
+pub fn convert_to_roman(mut arabic: u16) -> String {
+    let mut result = String::new();
+
+    for numeral in &ALL_ROMAN_NUMERALS {
+        while arabic >= numeral.value {
+            result.push_str(numeral.symbol);
+            arabic -= numeral.value;
+        }
+    }
+
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converts_arabic_numbers_to_roman_numerals() {
+        let cases = [
+            (1, "I"),
+            (2, "II"),
+            (3, "III"),
+            (4, "IV"),
+            (5, "V"),
+            (6, "VI"),
+            (7, "VII"),
+            (8, "VIII"),
+            (9, "IX"),
+            (10, "X"),
+            (14, "XIV"),
+            (18, "XVIII"),
+            (20, "XX"),
+            (39, "XXXIX"),
+            (40, "XL"),
+            (47, "XLVII"),
+            (49, "XLIX"),
+            (50, "L"),
+            (100, "C"),
+            (90, "XC"),
+            (400, "CD"),
+            (500, "D"),
+            (900, "CM"),
+            (1000, "M"),
+            (1984, "MCMLXXXIV"),
+            (3999, "MMMCMXCIX"),
+            (2014, "MMXIV"),
+            (1006, "MVI"),
+            (798, "DCCXCVIII"),
+        ];
+
+        for (arabic, roman) in cases {
+            let got = convert_to_roman(arabic);
+
+            assert_eq!(got, roman, "{arabic} gets converted to {roman}");
+        }
+    }
+}

@@ -1,0 +1,48 @@
+# One workspace for every chapter.
+# Each step of a chapter lives in its own small crate: code/<chapter>/vN
+# The glob below picks them all up, so adding a chapter never touches this file.
+[workspace]
+members = ["code/*/*"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+# Every external crate used anywhere in the book is declared (and versioned) here.
+# Chapter crates opt in with e.g. `tokio = { workspace = true }`.
+[workspace.dependencies]
+# async runtime + web
+tokio = { version = "1.54", features = ["full", "test-util"] }
+tokio-util = "0.7.20"
+futures-util = "0.3.34"
+axum = { version = "0.8.9", features = ["ws"] }
+tower = { version = "0.5.3", features = ["util"] }
+http-body-util = "0.1.5"
+reqwest = { version = "0.13.5", features = ["json"] }
+tokio-tungstenite = "0.30.0"
+# data formats
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+quick-xml = { version = "0.42.0", features = ["serialize"] }
+pulldown-cmark = "0.13.6"
+askama = "0.16.1"
+# testing helpers
+proptest = "1.12.0"
+criterion = "0.8.2"
+insta = "1.49.0"
+tempfile = "3.27.0"
+testcontainers = "0.28.0"
+# gRPC (scaling acceptance tests)
+tonic = "0.14.9"
+tonic-prost = "0.14.9"
+prost = "0.14.6"
+tonic-prost-build = "0.14.9"
+protoc-bin-vendored = "3.3.0"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

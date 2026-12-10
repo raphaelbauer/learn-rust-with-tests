@@ -1,0 +1,4 @@
+//! A meal planner that knows which recipes you can cook with what's in your pantry.
+
+pub mod planner;
+pub mod recipe;

@@ -1,0 +1,16 @@
+[package]
+name = "graceful-shutdown-v1"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+reqwest = { workspace = true }
+tokio-util = { workspace = true }
+
+[lints]
+workspace = true

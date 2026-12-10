@@ -1,0 +1,20 @@
+[package]
+name = "graceful-shutdown-v3"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+reqwest = { workspace = true }
+tokio-util = { workspace = true }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "graceful-shutdown-v3-without-grace"
+path = "src/bin/without_graceful_shutdown.rs"

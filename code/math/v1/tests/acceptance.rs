@@ -1,0 +1,14 @@
+use math_v1::{Point, Time, second_hand};
+
+#[test]
+fn second_hand_at_midnight() {
+    let t = Time::new(0, 0, 0);
+
+    let want = Point {
+        x: 150.0,
+        y: 150.0 - 90.0,
+    };
+    let got = second_hand(t);
+
+    assert_eq!(got, want);
+}

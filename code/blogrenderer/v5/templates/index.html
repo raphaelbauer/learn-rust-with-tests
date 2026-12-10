@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+
+{% block content %}
+<ol>{% for post in posts %}<li><a href="/post/{{ post.sanitised_title() }}">{{ post.title }}</a></li>{% endfor %}</ol>
+{% endblock %}

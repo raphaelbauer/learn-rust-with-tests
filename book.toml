@@ -1,0 +1,15 @@
+[book]
+title = "Learn Rust with Tests"
+description = "Learn Rust by writing tests first. A port of the curriculum of 'Learn Go with Tests'."
+language = "en"
+src = "book"
+
+[build]
+build-dir = "book-out"
+create-missing = false
+
+[output.html]
+# Snippets in the book are excerpts of larger crates, so they can't run on the playground.
+[output.html.playground]
+runnable = false
+copyable = true

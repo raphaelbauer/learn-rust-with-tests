@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Poker night</title>
+</head>
+<body>
+<main>
+    <h1>Poker night</h1>
+    <form id="winner-form">
+        <label for="winner">Who won?</label>
+        <input type="text" id="winner" required>
+        <button type="submit">Record the win</button>
+    </form>
+    <p id="status"></p>
+</main>
+<script>
+    const form = document.getElementById('winner-form');
+    const winner = document.getElementById('winner');
+    const status = document.getElementById('status');
+
+    const socket = new WebSocket('ws://' + location.host + '/ws');
+
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        socket.send(winner.value);
+        status.textContent = 'Recorded a win for ' + winner.value + '.';
+    });
+</script>
+</body>
+</html>

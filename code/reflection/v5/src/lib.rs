@@ -1,0 +1,242 @@
+/// A value whose strings can be visited one by one.
+pub trait Walk {
+    /// Calls `f` for every string inside `self`.
+    fn walk(&self, f: &mut dyn FnMut(&str));
+}
+
+/// Calls `f` for every string inside `x`.
+pub fn walk(x: &dyn Walk, f: &mut dyn FnMut(&str)) {
+    x.walk(f);
+}
+
+impl Walk for str {
+    fn walk(&self, f: &mut dyn FnMut(&str)) {
+        f(self);
+    }
+}
+
+impl Walk for String {
+    fn walk(&self, f: &mut dyn FnMut(&str)) {
+        f(self);
+    }
+}
+
+impl Walk for u32 {
+    fn walk(&self, _f: &mut dyn FnMut(&str)) {}
+}
+
+impl<T: Walk + ?Sized> Walk for Box<T> {
+    fn walk(&self, f: &mut dyn FnMut(&str)) {
+        (**self).walk(f);
+    }
+}
+
+impl<T: Walk + ?Sized> Walk for &T {
+    fn walk(&self, f: &mut dyn FnMut(&str)) {
+        (**self).walk(f);
+    }
+}
+
+impl<T: Walk> Walk for Option<T> {
+    fn walk(&self, f: &mut dyn FnMut(&str)) {
+        if let Some(value) = self {
+            value.walk(f);
+        }
+    }
+}
+
+impl<T: Walk> Walk for [T] {
+    fn walk(&self, f: &mut dyn FnMut(&str)) {
+        for item in self {
+            item.walk(f);
+        }
+    }
+}
+
+impl<T: Walk> Walk for Vec<T> {
+    fn walk(&self, f: &mut dyn FnMut(&str)) {
+        self.as_slice().walk(f);
+    }
+}
+
+impl<T: Walk, const N: usize> Walk for [T; N] {
+    fn walk(&self, f: &mut dyn FnMut(&str)) {
+        self.as_slice().walk(f);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Named {
+        name: String,
+    }
+
+    impl Walk for Named {
+        fn walk(&self, f: &mut dyn FnMut(&str)) {
+            self.name.walk(f);
+        }
+    }
+
+    struct NameAndCity {
+        name: String,
+        city: String,
+    }
+
+    impl Walk for NameAndCity {
+        fn walk(&self, f: &mut dyn FnMut(&str)) {
+            self.name.walk(f);
+            self.city.walk(f);
+        }
+    }
+
+    struct NameAndAge {
+        name: String,
+        age: u32,
+    }
+
+    impl Walk for NameAndAge {
+        fn walk(&self, f: &mut dyn FnMut(&str)) {
+            self.name.walk(f);
+            self.age.walk(f);
+        }
+    }
+
+    struct Person {
+        name: String,
+        profile: Profile,
+    }
+
+    impl Walk for Person {
+        fn walk(&self, f: &mut dyn FnMut(&str)) {
+            self.name.walk(f);
+            self.profile.walk(f);
+        }
+    }
+
+    struct Profile {
+        age: u32,
+        city: String,
+    }
+
+    impl Walk for Profile {
+        fn walk(&self, f: &mut dyn FnMut(&str)) {
+            self.age.walk(f);
+            self.city.walk(f);
+        }
+    }
+
+    struct Case {
+        name: &'static str,
+        input: Box<dyn Walk>,
+        expected_calls: Vec<&'static str>,
+    }
+
+    #[test]
+    fn walks_every_string() {
+        let cases = vec![
+            Case {
+                name: "struct with one string field",
+                input: Box::new(Named {
+                    name: "Chris".to_string(),
+                }),
+                expected_calls: vec!["Chris"],
+            },
+            Case {
+                name: "struct with two string fields",
+                input: Box::new(NameAndCity {
+                    name: "Chris".to_string(),
+                    city: "London".to_string(),
+                }),
+                expected_calls: vec!["Chris", "London"],
+            },
+            Case {
+                name: "struct with non string field",
+                input: Box::new(NameAndAge {
+                    name: "Chris".to_string(),
+                    age: 33,
+                }),
+                expected_calls: vec!["Chris"],
+            },
+            Case {
+                name: "nested fields",
+                input: Box::new(Person {
+                    name: "Chris".to_string(),
+                    profile: Profile {
+                        age: 33,
+                        city: "London".to_string(),
+                    },
+                }),
+                expected_calls: vec!["Chris", "London"],
+            },
+            Case {
+                name: "pointers to things",
+                input: Box::new(Box::new(Person {
+                    name: "Chris".to_string(),
+                    profile: Profile {
+                        age: 33,
+                        city: "London".to_string(),
+                    },
+                })),
+                expected_calls: vec!["Chris", "London"],
+            },
+            Case {
+                name: "references to things",
+                input: Box::new("Chris"),
+                expected_calls: vec!["Chris"],
+            },
+            Case {
+                name: "option with a value",
+                input: Box::new(Some(Profile {
+                    age: 33,
+                    city: "London".to_string(),
+                })),
+                expected_calls: vec!["London"],
+            },
+            Case {
+                name: "option without a value",
+                input: Box::new(None::<Profile>),
+                expected_calls: vec![],
+            },
+            Case {
+                name: "slices",
+                input: Box::new(vec![
+                    Profile {
+                        age: 33,
+                        city: "London".to_string(),
+                    },
+                    Profile {
+                        age: 34,
+                        city: "Reykjavík".to_string(),
+                    },
+                ]),
+                expected_calls: vec!["London", "Reykjavík"],
+            },
+            Case {
+                name: "arrays",
+                input: Box::new([
+                    Profile {
+                        age: 33,
+                        city: "London".to_string(),
+                    },
+                    Profile {
+                        age: 34,
+                        city: "Reykjavík".to_string(),
+                    },
+                ]),
+                expected_calls: vec!["London", "Reykjavík"],
+            },
+        ];
+
+        for case in cases {
+            let mut got = Vec::new();
+
+            walk(case.input.as_ref(), &mut |input| {
+                got.push(input.to_string())
+            });
+
+            assert_eq!(got, case.expected_calls, "{}", case.name);
+        }
+    }
+}

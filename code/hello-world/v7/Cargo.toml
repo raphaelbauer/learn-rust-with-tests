@@ -1,0 +1,10 @@
+[package]
+name = "hello-world-v7"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

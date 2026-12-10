@@ -1,0 +1,21 @@
+[package]
+name = "scaling-acceptance-tests-v2"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "scaling-acceptance-tests-v2-httpserver"
+path = "src/bin/httpserver.rs"
+
+[dependencies]
+axum = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+testcontainers = { workspace = true }
+
+[lints]
+workspace = true
