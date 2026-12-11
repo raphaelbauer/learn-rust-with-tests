@@ -37,11 +37,13 @@ It differs where Rust needs something different:
 
 ## About the author
 
-I'm [Raphael Bauer](https://www.raphaelbauer.com), and I work as a CTO. AI is changing how teams and
-tech departments work, and at the same time Rust keeps gaining momentum. Even when an AI writes much
-of the code, someone still has to guide the technology and architecture decisions, and that takes a
-solid grasp of the basics. That's why I think learning Rust makes sense today, and why I made this
-book: to learn those basics the way Learn Go with Tests teaches Go, one test at a time.
+I'm [Raphael](https://www.raphaelbauer.com), and I work as an interim and fractional CTO. I also run
+technical due diligence and advise private equity firms and the companies they invest in. AI is
+changing how teams and tech departments work, and at the same time Rust keeps gaining momentum. Even
+when an AI writes much of the code, someone still has to guide the technology and architecture
+decisions, and that takes a solid grasp of the basics. That's why I think learning Rust makes sense
+today, and why I made this book: to learn those basics the way Learn Go with Tests teaches Go, one test
+at a time.
 
 ## Who this is for
 
