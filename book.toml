@@ -9,6 +9,13 @@ build-dir = "book-out"
 create-missing = false
 
 [output.html]
+# A GitHub icon in the menu bar, and a "Suggest an edit" (pencil) icon that opens the page's source
+# on GitHub, so readers can propose a fix as a pull request.
+git-repository-url = "https://github.com/raphaelbauer/learn-rust-with-tests"
+edit-url-template = "https://github.com/raphaelbauer/learn-rust-with-tests/edit/main/{path}"
+# Adds "Found a bug or have feedback? Edit this page on GitHub or write to …" to the end of every page.
+additional-js = ["theme/edit-link.js"]
+
 # Snippets in the book are excerpts of larger crates, so they can't run on the playground.
 [output.html.playground]
 runnable = false

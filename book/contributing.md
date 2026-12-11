@@ -1,6 +1,13 @@
 # Contributing
 
-Contributions are very welcome, big or small. Open an issue or a pull request on the repository.
+Contributions are very welcome, big or small. Open an
+[issue](https://github.com/raphaelbauer/learn-rust-with-tests/issues) or a pull request on the
+[repository](https://github.com/raphaelbauer/learn-rust-with-tests), or send feedback by email to
+[r@raphaelbauer.com](mailto:r@raphaelbauer.com).
+
+For a small fix, such as a typo or an unclear sentence, you don't need to clone anything: use the
+*Edit this page on GitHub* link at the bottom of the page (or the pencil icon at the top right). GitHub
+opens the chapter's Markdown file in its editor and turns your change into a pull request.
 
 ## What we're looking for
 

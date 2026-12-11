@@ -26,7 +26,9 @@ book.toml               mdBook config (src = "book", output in book-out/)
 book/SUMMARY.md         table of contents: one .md per chapter, file names are fixed there
 book/<chapter>.md       chapter text
 book/images/            images for the book (Ferris; credits and license in LICENSE-ferris.txt)
-theme/                  mdBook theme overrides: only favicon.svg/favicon.png (Ferris)
+theme/                  mdBook theme overrides: favicon.svg/favicon.png (Ferris) and edit-link.js
+                        (adds "Edit this page on GitHub" + feedback email to every page; uses
+                        edit-url-template from book.toml). Don't override index.hbs: it ties us to one mdBook version.
 code/<chapter>/vN/      one crate per step of a chapter, package name "<chapter>-vN"
 Cargo.toml              workspace: members = ["code/*/*"], every external crate in [workspace.dependencies]
 scripts/check-code-links.sh   verifies the book's links to code/ (GitHub URLs, never relative)

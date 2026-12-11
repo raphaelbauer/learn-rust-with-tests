@@ -40,6 +40,16 @@ Don't copy and paste. The compiler errors you hit along the way are part of the 
 
 Start with [Install Rust](install-rust.md).
 
+## Feedback and bugs
+
+Found a bug, a typo or a step that didn't work for you? Do you have an idea or any other feedback?
+Please let me know: write to [r@raphaelbauer.com](mailto:r@raphaelbauer.com) or open an
+[issue on GitHub](https://github.com/raphaelbauer/learn-rust-with-tests/issues).
+
+If you'd like to fix something yourself, use the *Edit this page on GitHub* link at the bottom of
+every page (or the pencil icon at the top right). It opens the page's source on GitHub, where you can
+propose your change as a pull request.
+
 ## Where this book comes from
 
 This is a port of the curriculum of [Learn Go with Tests](https://quii.gitbook.io/learn-go-with-tests)

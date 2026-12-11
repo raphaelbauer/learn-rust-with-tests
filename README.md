@@ -119,6 +119,11 @@ mdbook build
 
 ## Contributing
 
+Found a bug or have feedback? Open an [issue](https://github.com/raphaelbauer/learn-rust-with-tests/issues)
+or write to [r@raphaelbauer.com](mailto:r@raphaelbauer.com). Every page of the online book has an
+*Edit this page on GitHub* link that opens its Markdown source in GitHub's editor, so a small fix is a
+quick pull request.
+
 See [Contributing](book/contributing.md) and the [chapter template](book/template.md). The conventions
 for chapters and code are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
 
