@@ -130,6 +130,11 @@ published under the MIT license. If you write Go, or want to compare the two lan
 read the original. It's wonderful. If this book helps you, please consider
 [buying Chris a coffee](https://www.buymeacoffee.com/quii).
 
+Ferris the crab (on the introduction page and as the favicon) was created by Karen Rustad Tölva and dedicated
+to the public domain ([rustacean.net](https://rustacean.net/)). The image files come from
+[rust-community/resources](https://github.com/rust-community/resources) (MIT). See
+[book/images/LICENSE-ferris.txt](book/images/LICENSE-ferris.txt).
+
 ## License
 
 [MIT](LICENSE), for both the book text and the code. *Learn Go with Tests* is MIT licensed as well.

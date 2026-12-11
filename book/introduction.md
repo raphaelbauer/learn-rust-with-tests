@@ -1,5 +1,9 @@
 # Learn Rust with Tests
 
+<p align="center">
+  <img src="images/ferris.svg" alt="Ferris the crab, the unofficial mascot of Rust" width="300">
+</p>
+
 Learn Rust by writing tests first.
 
 This book teaches you Rust one small test at a time. Each chapter introduces a language feature or a
@@ -38,7 +42,7 @@ It differs where Rust needs something different:
 ## About the author
 
 I'm [Raphael](https://www.raphaelbauer.com), and I work as an interim and fractional CTO. I also run
-technical due diligence and advise private equity firms and the companies they invest in. AI is
+technical due diligence and advise private equity firms and other investors. AI is
 changing how teams and tech departments work, and at the same time Rust keeps gaining momentum. Even
 when an AI writes much of the code, someone still has to guide the technology and architecture
 decisions, and that takes a solid grasp of the basics. That's why I think learning Rust makes sense
@@ -64,3 +68,12 @@ The best way to learn is to type the code yourself, run the tests, see them fail
 Don't copy and paste. The compiler errors you hit along the way are part of the lesson.
 
 Start with [Install Rust](install-rust.md).
+
+## Image credits
+
+The crab at the top of this page and in your browser tab is Ferris, the unofficial mascot of Rust.
+Ferris was created by Karen Rustad Tölva and dedicated to the public domain
+([rustacean.net](https://rustacean.net/)). The image files come from the
+[rust-community/resources](https://github.com/rust-community/resources) repository, which is MIT
+licensed. The details and the license text are in
+[images/LICENSE-ferris.txt](images/LICENSE-ferris.txt).

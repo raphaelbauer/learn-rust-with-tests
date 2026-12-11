@@ -1,0 +1,37 @@
+Ferris the Rustacean
+====================
+
+The Ferris images in this book (book/images/ferris.svg, theme/favicon.svg and
+theme/favicon.png) show Ferris, the unofficial mascot of Rust.
+
+Ferris was created by Karen Rustad Tölva, who dedicated the design to the public
+domain (CC0 1.0): https://rustacean.net/
+
+The files were taken from the rust-community/resources repository
+(sticker/ferris/rustacean-flat-happy.svg):
+https://github.com/rust-community/resources
+favicon.png is a rendered, square version of that SVG.
+
+The rust-community/resources repository is published under this license:
+
+MIT License
+
+Copyright (c) 2016
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

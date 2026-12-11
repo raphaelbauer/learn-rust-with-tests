@@ -25,6 +25,8 @@ Installed: stable Rust (1.100), clippy, rustfmt, llvm-tools, mdbook, cargo-llvm-
 book.toml               mdBook config (src = "book", output in book-out/)
 book/SUMMARY.md         table of contents: one .md per chapter, file names are fixed there
 book/<chapter>.md       chapter text
+book/images/            images for the book (Ferris; credits and license in LICENSE-ferris.txt)
+theme/                  mdBook theme overrides: only favicon.svg/favicon.png (Ferris)
 code/<chapter>/vN/      one crate per step of a chapter, package name "<chapter>-vN"
 Cargo.toml              workspace: members = ["code/*/*"], every external crate in [workspace.dependencies]
 scripts/check-code-links.sh   verifies the book's links to code/ (GitHub URLs, never relative)
