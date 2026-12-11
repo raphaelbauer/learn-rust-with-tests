@@ -25,7 +25,7 @@ It differs where Rust needs something different:
 | `testing/quick` | proptest | Property-based testing lives in crates |
 | Reflection | Traits + macros | Rust has no runtime reflection, so the problem is solved at compile time |
 | `testing/synctest` | tokio's paused clock | The same idea: virtual time in tests |
-| *(not in the Go book)* | SQL with sqlx and PostgreSQL | An extra chapter: plain-SQL repositories tested against a real database |
+| *(not in the Go book)* | PostgreSQL with sqlx | An extra chapter at the end of the poker app: the league moves into a real database |
 
 ## Who this is for
 

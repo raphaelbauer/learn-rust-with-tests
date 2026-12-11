@@ -1,160 +1,185 @@
-# SQL with sqlx and PostgreSQL
+# PostgreSQL with sqlx
 
 **[The code for this chapter lives here](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql)**
 
-Sooner or later most programs need to remember things, and very often they remember them in a
-relational database. In this chapter we'll write the code that talks to one: a **repository** for a
-small library that stores books and lends them out, backed by a real PostgreSQL running in Docker.
+At the end of the WebSockets chapter one wish was left over. Our poker league lives in a JSON file,
+`game.db.json`. That's fine for a group of friends sharing one laptop, but most real services keep
+their data in a database. A database survives a crash in the middle of a write, lets many programs
+use the same data at once, and comes with tools to back it up and look inside. In this last chapter
+of the application we move the league into [PostgreSQL](https://www.postgresql.org).
 
-We'll stay close to the metal. There's no ORM and no code generation: we write SQL by hand, send it
-with the [sqlx](https://docs.rs/sqlx) crate, and copy the rows that come back into our own structs.
-That's more typing than an ORM, but nothing is hidden, and you'll understand what any higher-level
-tool does for you afterwards. The Go book has no chapter like this one, so it's written for Rust
-from scratch.
+We'll talk to it with the [sqlx](https://docs.rs/sqlx) crate and stay close to the metal. There's
+no ORM and no code generation: we write the SQL ourselves, send it with sqlx, and turn the rows that
+come back into our own types. That's a bit more typing, but nothing is hidden. The Go book has no
+chapter like this one, so it's written for Rust from scratch.
 
-By the end of this chapter you will have seen:
+By the end, the web server and the command line app both keep the league in PostgreSQL, and you
+will have seen:
 
 - how to start a throwaway PostgreSQL from a test with `testcontainers`, and how to wait for it
   properly
-- connection pools, connection strings, and the `fetch_*` family of sqlx functions
-- `INSERT … RETURNING`, bind parameters, and turning rows into structs, first by hand and then
-  with `#[derive(sqlx::FromRow)]`
+- connection pools, the `fetch_*` functions of sqlx, and turning rows into structs
+- why "read, then write" breaks as soon as two requests arrive together, and how a single SQL
+  statement fixes it
 - why gluing SQL together with `format!` is dangerous, and how sqlx tries to stop you
-- a domain error type that hides `sqlx::Error` from callers
-- transactions that roll back on their own when something fails
-- where a repository sits in an application, with a fake and a contract to keep it honest
+- what happens when a trait that the whole program uses becomes `async`, and why `dyn` has to make
+  way for generics
+- one contract that keeps two very different stores honest
 
 You'll need [Docker](https://www.docker.com) running, as in the
-[Scaling acceptance tests](scaling-acceptance-tests.md) chapter. The crates are called `sql-v1`,
-`sql-v2` and so on, one per step. In a project of your own, the crate would just be `library`.
+[Scaling acceptance tests](scaling-acceptance-tests.md) chapter. Every step is a crate of its own,
+`sql-v1` to `sql-v6`, so the library is imported as `sql_v1`, `sql_v2` and so on. In a real project
+the crate would simply be called `poker`.
+
+## Where we are
+
+We continue from [websockets v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/websockets/v2).
+Everything that touches the league goes through one trait:
+
+```rust
+pub trait PlayerStore: Send + Sync {
+    fn get_player_score(&self, name: &str) -> Option<u32>;
+    fn record_win(&self, name: &str);
+    fn get_league(&self) -> League;
+}
+```
+
+`FileSystemPlayerStore` implements it on top of the JSON file, and `StubPlayerStore` in the
+`testing` module fakes it for tests. The web server keeps an `Arc<dyn PlayerStore>`, and so does
+`TexasHoldem`, the game that records the winner.
+
+So the plan sounds simple: write a `PostgresPlayerStore`, test it against a real database, and swap
+it in. There's a catch, though. sqlx is asynchronous all the way through, and our trait isn't. We'll
+deal with that when we get there. First, let's make sure we can talk to a database at all.
 
 ## Hello, database
 
-Before we store anything, let's prove we can start a database from a test and talk to it. The
-smallest question we can ask PostgreSQL is a sum.
+The smallest question we can ask PostgreSQL is a sum. Tests that need Docker go into the `tests/`
+folder, where tests use the crate from the outside, like any other program would. That keeps the
+slow tests apart from the fast unit tests in `src/`. The first one goes into
+`tests/postgres_store.rs`.
 
 ### Write the test first
 
 ```rust
-#[cfg(test)]
-mod tests {
-    use sqlx::PgPool;
-    use testcontainers::core::{IntoContainerPort, WaitFor};
-    use testcontainers::runners::AsyncRunner;
-    use testcontainers::{GenericImage, ImageExt};
+//! Tests that talk to a real PostgreSQL, running in Docker.
 
-    #[tokio::test]
-    #[ignore = "needs Docker"]
-    async fn postgres_adds_numbers() {
-        // given
-        let container = GenericImage::new("postgres", "18-alpine")
-            .with_exposed_port(5432.tcp())
-            .with_wait_for(WaitFor::message_on_stdout(
-                "database system is ready to accept connections",
-            ))
-            .with_env_var("POSTGRES_PASSWORD", "postgres")
-            .start()
-            .await
-            .unwrap();
-        let port = container.get_host_port_ipv4(5432).await.unwrap();
-        let url = format!("postgres://postgres:postgres@127.0.0.1:{port}/postgres");
-        let pool = PgPool::connect(&url).await.unwrap();
+use sqlx::PgPool;
+use testcontainers::core::{IntoContainerPort, WaitFor};
+use testcontainers::runners::AsyncRunner;
+use testcontainers::{GenericImage, ImageExt};
 
-        // when
-        let sum: i32 = sqlx::query_scalar("SELECT 1 + 1")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn postgres_adds_numbers() {
+    // given
+    let container = GenericImage::new("postgres", "18-alpine")
+        .with_exposed_port(5432.tcp())
+        .with_wait_for(WaitFor::message_on_stdout(
+            "database system is ready to accept connections",
+        ))
+        .with_env_var("POSTGRES_PASSWORD", "postgres")
+        .start()
+        .await
+        .unwrap();
+    let port = container.get_host_port_ipv4(5432).await.unwrap();
+    let url = format!("postgres://postgres:postgres@127.0.0.1:{port}/postgres");
+    let pool = PgPool::connect(&url).await.unwrap();
 
-        // then
-        assert_eq!(sum, 2);
-    }
+    // when
+    let sum: i32 = sqlx::query_scalar("SELECT 1 + 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    // then
+    assert_eq!(sum, 2);
 }
 ```
 
-That's a lot for `1 + 1`, so let's go through it:
+That's a lot of code for `1 + 1`, so let's go through it:
 
 - **The container.** `GenericImage` runs any image from Docker Hub, here the official
-  [postgres](https://hub.docker.com/_/postgres) image with the small Alpine Linux base. The image
-  refuses to start without a password for the default user `postgres`, which we set with
-  `with_env_var`. The port setup is the same as in the previous chapters: Docker maps the container's
-  port 5432, PostgreSQL's default, to a free port on your machine, and `get_host_port_ipv4` tells us
-  which one. The wait message is copied from the server's log, the same trick we used for our own
-  servers before.
+  [postgres](https://hub.docker.com/_/postgres) image on the small Alpine Linux base. The image
+  refuses to start without a password for its default user `postgres`, which we pass with
+  `with_env_var`. Docker maps the container's port 5432, PostgreSQL's usual port, to a free port on
+  your machine, and `get_host_port_ipv4` tells us which one. The wait message is copied from the
+  server's log, the same trick we used for our own servers in earlier chapters.
 - **The connection string.** `postgres://user:password@host:port/database` is the usual way to say
   where a database is. The image creates a database called `postgres` for us.
 - **The pool.** A [`PgPool`](https://docs.rs/sqlx/latest/sqlx/type.PgPool.html) is a *pool* of
-  connections to PostgreSQL. Opening a connection is slow: a network round trip, a login, and a new
-  server process on the other side. So a pool keeps connections open and lends them out, one query
-  at a time. `PgPool::connect` opens the first connection straight away, so a wrong address or
-  password fails here and not at the first query.
+  connections. Opening a connection is slow: a network round trip, a login, and a new server
+  process on the other side. So the pool keeps connections open and lends them out, one query at a
+  time. `PgPool::connect` opens the first connection straight away, so a wrong address or password
+  fails here and not at the first query.
 - **The query.** [`sqlx::query_scalar`](https://docs.rs/sqlx/latest/sqlx/fn.query_scalar.html) is
-  for queries that return a single value: it takes the first column of the row.
-  `fetch_one(&pool)` sends the query using a connection from the pool and returns the first row
-  that comes back. Rust can't know what type PostgreSQL will send, so we say what we expect with
+  for queries that return a single value: it takes the first column of the first row.
+  `fetch_one(&pool)` borrows a connection from the pool, sends the query and returns the row that
+  comes back. Rust can't know what type PostgreSQL will send, so we say what we expect with
   `let sum: i32`.
-- **Async.** Talking to a database means waiting for the network. Every sqlx call returns a future,
-  and the test is an `async fn` run by `#[tokio::test]` so it can `.await` them.
+- **Async.** Every sqlx call waits for the network, so it returns a future. The test is an
+  `async fn`, run by `#[tokio::test]`, so it can `.await` them.
 
 > **Coming from Go:** `PgPool` plays the role of `*sql.DB`. Both are pools rather than single
-> connections, both are safe to use from many tasks at once, and in both cases you create one when
-> the program starts and share it.
+> connections, both are safe to share between tasks, and in both cases you create one when the
+> program starts and hand it around.
 
 ### Try to run the test
 
 ```text
 error[E0432]: unresolved import `sqlx`
- --> src/lib.rs:3:9
+ --> tests/postgres_store.rs:3:5
   |
-3 |     use sqlx::PgPool;
-  |         ^^^^ use of unresolved module or unlinked crate `sqlx`
+3 | use sqlx::PgPool;
+  |     ^^^^ use of unresolved module or unlinked crate `sqlx`
   |
   = help: if you wanted to use a crate named `sqlx`, use `cargo add sqlx` to add it to your `Cargo.toml`
-```
 
-The compiler says the same about `testcontainers` and `tokio`.
+error[E0433]: cannot find module or crate `testcontainers` in this scope
+ --> tests/postgres_store.rs:4:5
+  |
+4 | use testcontainers::core::{IntoContainerPort, WaitFor};
+  |     ^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `testcontainers`
+```
 
 ### Make it compile, then watch it fail
 
-Add the three crates. So far only the test uses them, so they're dev-dependencies:
+Only tests use the two crates so far, so they become dev-dependencies, next to the ones we already
+have:
 
 ```toml
 [dev-dependencies]
 sqlx = { workspace = true }
 testcontainers = { workspace = true }
-tokio = { workspace = true }
 ```
 
-In the book's workspace, sqlx is version 0.9 with the features `runtime-tokio` (run on the tokio
-runtime) and `postgres` (include the PostgreSQL driver). sqlx supports several databases and
-runtimes, and you only compile the ones you ask for. Run the tests:
+The workspace enables sqlx's `runtime-tokio` and `postgres` features: sqlx supports several
+runtimes and databases, and only the ones you ask for get compiled.
 
 ```text
 running 1 test
-test tests::postgres_adds_numbers ... ignored, needs Docker
+test postgres_adds_numbers ... ignored, needs Docker
 
 test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
 
-The test didn't run, because it's marked `#[ignore = "needs Docker"]`. Every test in this book that
-needs Docker is marked like that, so a plain `cargo test` works on any machine, even without
-Docker. To run them as well, ask for it:
+As in the acceptance test chapters, a test that needs Docker is marked `#[ignore = "needs Docker"]`,
+so a plain `cargo test` works on any machine. In this chapter we'll want both kinds at once:
 
 ```sh
 cargo test -- --include-ignored
 ```
 
-`--include-ignored` runs the ignored tests *and* the normal ones. (`--ignored`, which you met in the
-previous chapters, runs *only* the ignored ones.) Use it throughout this chapter. The first run
-downloads the PostgreSQL image, so give it a minute.
+`--include-ignored` runs the ignored tests *and* the normal ones, while `--ignored` runs only the
+ignored ones. The first run downloads the PostgreSQL image, so give it a minute.
 
 ```text
-thread 'tests::postgres_adds_numbers' (29121540) panicked at src/lib.rs:23:48:
+thread 'postgres_adds_numbers' (30968582) panicked at tests/postgres_store.rs:23:44:
 called `Result::unwrap()` on an `Err` value: Io(Os { code: 54, kind: ConnectionReset, message: "Connection reset by peer" })
 ```
 
-The container started and the wait finished, but the connection failed. On my machine this happens
-every time. On yours it might fail only now and then, which would be worse: a flaky test.
+The container started and the wait finished, but connecting failed. On my machine this happens every
+time. On yours it might only happen now and then, which would be worse: a flaky test.
 
 ### The database is ready. Twice.
 
@@ -167,31 +192,34 @@ docker run --rm -e POSTGRES_PASSWORD=postgres postgres:18-alpine
 Here are the interesting lines:
 
 ```text
-2026-12-10 09:53:18.369 UTC [46] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
-2026-12-10 09:53:18.372 UTC [46] LOG:  database system is ready to accept connections
+2026-12-11 12:04:42.952 UTC [46] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-11 12:04:42.955 UTC [46] LOG:  database system is ready to accept connections
+ done
 server started
-waiting for server to shut down....2026-12-10 09:53:18.479 UTC [46] LOG:  received fast shutdown request
+...
+waiting for server to shut down....2026-12-11 12:04:43.052 UTC [46] LOG:  received fast shutdown request
+...
 server stopped
 
 PostgreSQL init process complete; ready for start up.
 
-2026-12-10 09:53:18.607 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
-2026-12-10 09:53:18.613 UTC [1] LOG:  database system is ready to accept connections
+2026-12-11 12:04:43.177 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+...
+2026-12-11 12:04:43.182 UTC [1] LOG:  database system is ready to accept connections
 ```
 
-The message we waited for appears **twice**. On its first start, the image creates a fresh database
-and then runs a *temporary* server to set it up: it creates users and databases and runs any
-setup scripts you put in the image. That server only listens on a Unix socket inside the
-container, not on the network. Then the image stops it and starts the real server, which listens on
-port 5432.
+Our message shows up **twice**. On its first start, the image creates an empty database and runs a
+*temporary* server to set it up: it creates the user and the database and runs any setup scripts
+you put into the image. That server only listens on a Unix socket inside the container, not on the
+network. Then the image stops it and starts the real server, which listens on port 5432.
 
-Our test waited for the first message, the temporary server's, and connected while there was nothing
-listening on the port yet. On my machine, Docker's port forwarding accepted the connection and then
-dropped it, hence "Connection reset by peer". sqlx retries a connection that's *refused*, because
-a server that's starting up does that, but a reset looks like a real error, so it gives up.
+Our test went ahead after the first message, the temporary server's, when nothing was listening on
+the port yet. Docker's port forwarding accepted the connection and then dropped it, hence "Connection
+reset by peer". sqlx retries a connection that's *refused*, because that's what a server does while
+it starts, but a reset looks like a real error, so it gives up.
 
-The fix is to wait until the message has appeared twice. `WaitFor::message_on_stdout` can't count,
-but the [`LogWaitStrategy`](https://docs.rs/testcontainers/latest/testcontainers/core/wait/struct.LogWaitStrategy.html)
+So we wait until the message has appeared twice. `WaitFor::message_on_stdout` can't count, but the
+[`LogWaitStrategy`](https://docs.rs/testcontainers/latest/testcontainers/core/wait/struct.LogWaitStrategy.html)
 behind it can:
 
 ```rust
@@ -199,71 +227,60 @@ use testcontainers::core::wait::LogWaitStrategy;
 ```
 
 ```rust
-let container = GenericImage::new("postgres", "18-alpine")
-    .with_exposed_port(5432.tcp())
-    .with_wait_for(WaitFor::log(
-        LogWaitStrategy::stdout_or_stderr("database system is ready to accept connections")
-            .with_times(2),
-    ))
-    .with_env_var("POSTGRES_PASSWORD", "postgres")
-    .start()
-    .await
-    .unwrap();
+.with_wait_for(WaitFor::log(
+    LogWaitStrategy::stdout_or_stderr("database system is ready to accept connections")
+        .with_times(2),
+))
 ```
 
-`stdout_or_stderr` looks at both output streams, because the two messages don't even go to the same
-one. The temporary server's log ends up on stdout, while the real server writes to stderr. That's
-why waiting for the message on *stderr* only would also work, and it's what the Postgres image in
-the [testcontainers-modules](https://docs.rs/testcontainers-modules) crate does. Counting to two
-says more clearly what we mean.
-
-Run the test a few times:
+`stdout_or_stderr` watches both output streams, because the two messages don't even go to the same
+one: the temporary server's log ends up on stdout, the real server writes to stderr. Run the test a
+few times:
 
 ```text
-running 1 test
-test tests::postgres_adds_numbers ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.93s
+test postgres_adds_numbers ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
 ```
 
-It passes every time, and it takes about a second: starting the container, setting up the database,
-connecting, querying and removing the container again. When you test against anything that takes a
-while to start, find out exactly what "ready" means, and don't settle for a wait that works most of
-the time.
+It passes every time, in about a second: start the container, set up the database, connect, query
+and remove the container again. Whenever you test against something that takes a while to start,
+find out exactly what "ready" means, and don't settle for a wait that works most of the time.
 
 ### See it fail on purpose
 
-The test went green without ever going red for the right reason, so let's break it. Postgres has
-several integer types, and `1 + 1` adds two `integer`s. What if we guess `i64` instead of `i32`?
+The test is green now, but it has never been red for a reason that has to do with our query. Let's
+break it on purpose. PostgreSQL has several integer types, and `1 + 1` adds two `integer`s. What if
+we ask for an `i64`?
 
 ```rust
 let sum: i64 = sqlx::query_scalar("SELECT 1 + 1")
 ```
 
 ```text
-thread 'tests::postgres_adds_numbers' (29122600) panicked at src/lib.rs:31:14:
+thread 'postgres_adds_numbers' (30970726) panicked at tests/postgres_store.rs:31:10:
 called `Result::unwrap()` on an `Err` value: ColumnDecode { index: "0", source: "mismatched types; Rust type `i64` (as SQL type `INT8`) is not compatible with SQL type `INT4`" }
 ```
 
-The query ran fine. The failure came when sqlx tried to **decode** column 0 of the row into the
-type we asked for. With plain query strings, sqlx can't check types at compile time, because the
-compiler can't see inside the database. It checks them at runtime, when the row arrives, and it
-refuses to silently convert. Here's how the most common Postgres types map to Rust:
+The query itself ran fine. The failure came when sqlx tried to **decode** column 0 into the type we
+asked for. With plain query strings, sqlx can't check types at compile time, because the compiler
+can't see inside the database. It checks them when the row arrives, and it refuses to convert
+silently. The common types map like this:
 
-| PostgreSQL                    | Rust     |
-|-------------------------------|----------|
-| `INTEGER` (`INT4`)            | `i32`    |
-| `BIGINT` (`INT8`), `BIGSERIAL`| `i64`    |
-| `TEXT`, `VARCHAR`             | `String` |
-| `BOOLEAN`                     | `bool`   |
+| PostgreSQL                     | Rust     |
+|--------------------------------|----------|
+| `INTEGER` (`INT4`)             | `i32`    |
+| `BIGINT` (`INT8`)              | `i64`    |
+| `TEXT`, `VARCHAR`              | `String` |
+| `BOOLEAN`                      | `bool`   |
 
-The [sqlx docs](https://docs.rs/sqlx/latest/sqlx/postgres/types/index.html) have the full list.
-Change it back to `i32`.
+The [sqlx docs](https://docs.rs/sqlx/latest/sqlx/postgres/types/index.html) have the full list. Put
+the `i32` back.
 
 ### Refactor
 
-Every test in this chapter needs a fresh database, so the container setup moves into a helper. It
-goes into its own module, compiled only for tests:
+Every database test will need a fresh database, so the container setup moves into a helper that
+all test files in `tests/` can share. Cargo treats every `.rs` file directly in `tests/` as a test
+crate of its own, so shared code goes into a folder instead: `tests/common/mod.rs`.
 
 ```rust
 //! A throwaway PostgreSQL database for tests, running in Docker.
@@ -319,1763 +336,1820 @@ impl TestDb {
 
 The important part is the `_container` field. The container is removed when its
 [`ContainerAsync`](https://docs.rs/testcontainers/latest/testcontainers/struct.ContainerAsync.html)
-is dropped, so `TestDb` has to keep it, even though nobody ever reads it. The underscore tells both
-the compiler and the reader that this is on purpose. Be careful with a similar-looking line,
-`let _ = container;`. The bare `_` isn't a variable, so it drops the value on the spot, and the
-database would vanish before the test even starts. Struct fields are dropped in the order they're
-declared, so `pool` closes its connections before the container goes away.
+is dropped, so `TestDb` holds on to it even though nobody reads it, and the underscore says that's
+on purpose. (`let _ = container;` would be a mistake: a bare `_` isn't a variable, so it drops the
+container on the spot.)
 
-`lib.rs` declares the module only for tests, and the test shrinks:
+The test file declares the module and shrinks to what it's about:
 
 ```rust
-#[cfg(test)]
-mod test_db;
+//! Tests that talk to a real PostgreSQL, running in Docker.
 
-#[cfg(test)]
-mod tests {
-    use crate::test_db::TestDb;
+mod common;
 
-    #[tokio::test]
-    #[ignore = "needs Docker"]
-    async fn postgres_adds_numbers() {
-        // given
-        let db = TestDb::start().await;
+use common::TestDb;
 
-        // when
-        let sum: i32 = sqlx::query_scalar("SELECT 1 + 1")
-            .fetch_one(&db.pool)
-            .await
-            .unwrap();
-
-        // then
-        assert_eq!(sum, 2);
-    }
-}
-```
-
-The test still passes, in about a second. A panicking test also drops its `TestDb`, so failed tests
-clean up after themselves too. Only if you kill the test run, with Ctrl+C for example, can a
-container be left behind. `testcontainers` labels its containers, so you can find them with
-`docker ps --filter label=org.testcontainers.managed-by=testcontainers`.
-
-The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v1).
-
-## Storing a book
-
-Our library needs books. A book has a title, an author and a number of copies on the shelf. Once
-it's stored, it also has an id.
-
-### Write the test first
-
-The repository will live in a new module, `src/books.rs`, declared with `pub mod books;` in
-`lib.rs`. We start with its test:
-
-```rust
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::test_db::TestDb;
-
-    #[tokio::test]
-    #[ignore = "needs Docker"]
-    async fn inserting_a_book_returns_it_with_an_id() {
-        // given
-        let db = TestDb::start().await;
-        let repository = BookRepository::new(db.pool.clone());
-        let dune = NewBook {
-            title: "Dune".to_string(),
-            author: "Frank Herbert".to_string(),
-            copies_available: 2,
-        };
-
-        // when
-        let book = repository.insert(&dune).await.unwrap();
-
-        // then
-        assert!(book.id > 0, "the database should give the book an id");
-        assert_eq!(book.title, dune.title);
-        assert_eq!(book.author, dune.author);
-        assert_eq!(book.copies_available, dune.copies_available);
-    }
-}
-```
-
-There are two book types here, `NewBook` going in and `Book` coming out. The difference is the id.
-The database hands out ids, so a book we haven't stored yet doesn't have one. We could use a single
-`Book` with `id: Option<i64>`, but then every piece of code that reads a book would have to deal
-with a missing id, even though a book we loaded from the database always has one. Two types make
-the wrong state impossible to write down.
-
-Cloning the pool for the repository is cheap. A `PgPool` is a handle to the pool, and its clones
-all share the same connections, much like an `Arc`.
-
-### Try to run the test
-
-```text
-error[E0422]: cannot find struct, variant or union type `NewBook` in this scope
-  --> src/books.rs:12:20
-   |
-12 |         let dune = NewBook {
-   |                    ^^^^^^^ not found in this scope
-
-error[E0433]: cannot find type `BookRepository` in this scope
-  --> src/books.rs:11:26
-   |
-11 |         let repository = BookRepository::new(db.pool.clone());
-   |                          ^^^^^^^^^^^^^^ use of undeclared type `BookRepository`
-```
-
-### Make it compile, then watch it fail
-
-The library code needs sqlx now, so move it from `[dev-dependencies]` to `[dependencies]`. tokio
-stays where it is: the library never mentions tokio itself, because sqlx's `runtime-tokio` feature
-takes care of that. Only the tests need it, for `#[tokio::test]`.
-
-```toml
-[dependencies]
-sqlx = { workspace = true }
-
-[dev-dependencies]
-testcontainers = { workspace = true }
-tokio = { workspace = true }
-```
-
-Then the two types, and a repository that holds a pool:
-
-```rust
-//! Books, and the repository that stores them in PostgreSQL.
-
-use sqlx::{PgPool, Row};
-
-/// A book we want to store. It has no id yet: the database hands that out.
-#[derive(Debug, Clone, PartialEq)]
-pub struct NewBook {
-    pub title: String,
-    pub author: String,
-    pub copies_available: i32,
-}
-
-/// A book that is stored in the database.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Book {
-    pub id: i64,
-    pub title: String,
-    pub author: String,
-    pub copies_available: i32,
-}
-
-/// Stores books in PostgreSQL, using plain SQL.
-pub struct BookRepository {
-    pool: PgPool,
-}
-```
-
-Now the method. It sends an `INSERT` and copies the row that comes back into a `Book`:
-
-```rust
-impl BookRepository {
-    pub fn new(pool: PgPool) -> BookRepository {
-        BookRepository { pool }
-    }
-
-    /// Stores `new_book` and returns it as a `Book`, with the id the database gave it.
-    pub async fn insert(&self, new_book: &NewBook) -> Result<Book, sqlx::Error> {
-        let row = sqlx::query(
-            "INSERT INTO books (title, author, copies_available)
-             VALUES ($1, $2, $3)
-             RETURNING id, title, author, copies_available",
-        )
-        .bind(&new_book.title)
-        .bind(&new_book.author)
-        .bind(new_book.copies_available)
-        .fetch_one(&self.pool)
-        .await?;
-
-        Ok(Book {
-            id: row.try_get("id")?,
-            title: row.try_get("title")?,
-            author: row.try_get("author")?,
-            copies_available: row.try_get("copies_available")?,
-        })
-    }
-}
-```
-
-There's a lot packed in here:
-
-- **`&self`.** The method doesn't change the repository. The pool does all the bookkeeping about
-  connections, and it's safe to share. So many tasks can use one repository at the same time,
-  for example the handlers of a web server. Compare that with the `Pantry` of the
-  [previous chapter](working-without-mocks.md), whose methods needed `&mut self` because the pantry
-  itself changed.
-- **Placeholders.** `$1`, `$2` and `$3` are placeholders, PostgreSQL's way of marking "a value goes
-  here". (MySQL and SQLite write them as `?`.) Each `.bind(…)` supplies the next value, in order.
-  The SQL text itself never changes. We'll see why that matters a lot later in the chapter.
-- **`RETURNING`.** A Postgres `INSERT` can send back columns of the row it just wrote, so we get the
-  new id without a second query.
-- **`fetch_one`** returns the first row and fails if there's none. `INSERT … RETURNING` gives us
-  exactly one row for one book. The row is a
-  [`PgRow`](https://docs.rs/sqlx/latest/sqlx/postgres/struct.PgRow.html).
-- **`try_get`** reads a column by name and decodes it into the type the field needs. Like
-  `query_scalar` before, it checks the type when it runs, and fails if they don't match. It's a
-  method of the [`Row`](https://docs.rs/sqlx/latest/sqlx/trait.Row.html) trait, which is why we
-  import `Row`.
-- **`?`** passes any `sqlx::Error` up to the caller: a lost connection, an error from PostgreSQL, a
-  column that doesn't decode. For now our method returns `sqlx::Error` too.
-
-You might wonder why `copies_available` is an `i32`. A number of copies can't be negative, so `u32`
-seems a better fit. Try it, and the compiler stops you where the value is bound:
-
-```text
-error[E0277]: the trait bound `u32: sqlx::Encode<'_, _>` is not satisfied
-  --> src/books.rs:41:15
-   |
-41 |         .bind(new_book.copies_available)
-   |          ---- ^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `sqlx::Encode<'_, _>` is not implemented for `u32`
-   |          |
-   |          required by a bound introduced by this call
-   |
-   = help: the following other types implement trait `sqlx::Encode<'q, DB>`:
-             `f32` implements `sqlx::Encode<'_, Postgres>`
-             `f32` implements `sqlx::Encode<'_, sqlx::Any>`
-             `f64` implements `sqlx::Encode<'_, Postgres>`
-             `f64` implements `sqlx::Encode<'_, sqlx::Any>`
-             `i16` implements `sqlx::Encode<'_, Postgres>`
-             `i16` implements `sqlx::Encode<'_, sqlx::Any>`
-             `i32` implements `sqlx::Encode<'_, Postgres>`
-             `i32` implements `sqlx::Encode<'_, sqlx::Any>`
-           and 3 others
-```
-
-PostgreSQL has no unsigned integer types, so sqlx has nothing to turn a `u32` into. We'll use an
-`INTEGER` column and an `i32`, and later we'll let the database itself refuse negative numbers.
-
-Run the test:
-
-```text
-thread 'books::tests::inserting_a_book_returns_it_with_an_id' (29128262) panicked at src/books.rs:72:51:
-called `Result::unwrap()` on an `Err` value: Database(PgDatabaseError { severity: Error, code: "42P01", message: "relation \"books\" does not exist", detail: None, hint: None, position: Some(Original(13)), where: None, schema: None, table: None, column: None, data_type: None, constraint: None, file: Some("parse_relation.c"), line: Some(1498), routine: Some("parserOpenTable") })
-```
-
-That's a good red. Our Rust code compiled and the SQL reached PostgreSQL, which answered with an
-error. "Relation" is database-speak for a table, and `position: 13` points at the 13th character of
-our SQL, where `books` starts. Every PostgreSQL error has a five-character code, here `42P01`,
-"undefined table". The [list of codes](https://www.postgresql.org/docs/current/errcodes-appendix.html)
-is worth a bookmark.
-
-### Write enough code to make it pass
-
-The database is empty. We need to create the table, and we'll keep its definition in a file of its
-own, `schema.sql`, next to `Cargo.toml`:
-
-```sql
--- The tables of our little library. Safe to run more than once.
-
-CREATE TABLE IF NOT EXISTS books (
-    id               BIGSERIAL PRIMARY KEY,
-    title            TEXT      NOT NULL,
-    author           TEXT      NOT NULL,
-    copies_available INTEGER   NOT NULL
-);
-```
-
-`BIGSERIAL` is a `BIGINT` that the database fills in from a counter, 1, 2, 3 and so on, which is
-why `Book::id` is an `i64`. `NOT NULL` means a column must always have a value. Without it, Rust
-would need an `Option` to read the column.
-
-A function in `lib.rs` runs the file:
-
-```rust
-use sqlx::PgPool;
-
-pub mod books;
-
-#[cfg(test)]
-mod test_db;
-
-/// Creates the tables in `schema.sql`, unless they already exist.
-pub async fn create_schema(pool: &PgPool) -> Result<(), sqlx::Error> {
-    sqlx::raw_sql(include_str!("../schema.sql"))
-        .execute(pool)
-        .await?;
-    Ok(())
-}
-```
-
-- [`include_str!`](https://doc.rust-lang.org/std/macro.include_str.html) reads the file at
-  compile time and pastes its contents into the program as a string. The SQL travels inside the
-  binary, so there's no file to find at runtime.
-- [`sqlx::raw_sql`](https://docs.rs/sqlx/latest/sqlx/fn.raw_sql.html) sends SQL as it is, and it
-  may contain several statements. It can't take bind parameters, which is fine for a fixed script
-  like this one. `sqlx::query` is the opposite: one statement, with parameters.
-- `execute` is for statements that don't return rows.
-
-`create_schema` is library code, not test code. A real program has to create its tables too. Call it
-in `TestDb::start`, right after connecting, so every test starts with the tables in place:
-
-```rust
-let pool = PgPool::connect(&url)
-    .await
-    .expect("could not connect to PostgreSQL");
-create_schema(&pool)
-    .await
-    .expect("could not create the tables");
-```
-
-```text
-running 1 test
-test books::tests::inserting_a_book_returns_it_with_an_id ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.03s
-```
-
-Our first struct went into a database and came back with an id.
-
-`IF NOT EXISTS` makes the script safe to run against a database that already has the table. It
-also means the script can never *change* a table that exists. That's fine here, because every test
-starts with an empty database. Real projects use migrations instead, which we'll come back to at
-the end.
-
-The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v2).
-
-## Reading books back
-
-Storing books isn't much use if we can't find them again. We'll add two ways to read: one book by
-its id, and all books.
-
-### Write the test first
-
-```rust
 #[tokio::test]
 #[ignore = "needs Docker"]
-async fn finds_a_book_by_its_id() {
+async fn postgres_adds_numbers() {
     // given
     let db = TestDb::start().await;
-    let repository = BookRepository::new(db.pool.clone());
-    let stored = repository
-        .insert(&new_book("Dune", "Frank Herbert", 2))
+
+    // when
+    let sum: i32 = sqlx::query_scalar("SELECT 1 + 1")
+        .fetch_one(&db.pool)
         .await
         .unwrap();
 
-    // when
-    let found = repository.find_by_id(stored.id).await.unwrap();
-
     // then
-    assert_eq!(found, Some(stored));
-}
-
-#[tokio::test]
-#[ignore = "needs Docker"]
-async fn finds_nothing_for_an_unknown_id() {
-    // given
-    let db = TestDb::start().await;
-    let repository = BookRepository::new(db.pool.clone());
-
-    // when
-    let found = repository.find_by_id(42).await.unwrap();
-
-    // then
-    assert_eq!(found, None);
-}
-
-fn new_book(title: &str, author: &str, copies_available: i32) -> NewBook {
-    NewBook {
-        title: title.to_string(),
-        author: author.to_string(),
-        copies_available,
-    }
+    assert_eq!(sum, 2);
 }
 ```
 
-Looking up an id that doesn't exist isn't an error. It's a perfectly normal question with the
-answer "no such book", so `find_by_id` returns an `Option<Book>`. The `new_book` helper keeps the
-tests short, and the first test uses it too now.
+A panicking test drops its `TestDb` too, so failed tests clean up after themselves. Only if you kill
+the run, with Ctrl+C for example, can a container be left behind. testcontainers labels its
+containers, so `docker ps --filter label=org.testcontainers.managed-by=testcontainers` finds them.
+
+The code so far is in [v1](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v1).
+
+## Recording a win
+
+Now for the store. It gets the same method names as the trait, because it will implement the trait
+in the end. For now they're plain async methods of their own, so that we can work on the store
+without touching the rest of the program.
+
+### Write the test first
+
+The sum has done its job, and its place in `tests/postgres_store.rs` goes to the first real test:
+
+```rust
+use common::TestDb;
+use sql_v2::PostgresPlayerStore;
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn records_a_win_and_reads_the_score() {
+    // given
+    let db = TestDb::start().await;
+    let store = PostgresPlayerStore::new(db.pool.clone());
+
+    // when
+    store.record_win("Pepper").await.unwrap();
+
+    // then
+    assert_eq!(store.get_player_score("Pepper").await.unwrap(), Some(1));
+}
+```
+
+Cloning the pool is cheap: a `PgPool` is a handle, and all its clones share the same connections,
+much like an `Arc`.
 
 ### Try to run the test
 
 ```text
-error[E0599]: no method named `find_by_id` found for struct `books::BookRepository` in the current scope
-  --> src/books.rs:89:32
-   |
-23 | pub struct BookRepository {
-   | ------------------------- method `find_by_id` not found for this struct
-...
-89 |         let found = repository.find_by_id(stored.id).await.unwrap();
-   |                                ^^^^^^^^^^ method not found in `books::BookRepository`
+error[E0432]: unresolved import `sql_v2::PostgresPlayerStore`
+ --> tests/postgres_store.rs:6:5
+  |
+6 | use sql_v2::PostgresPlayerStore;
+  |     ^^^^^^^^-------------------
+  |             |
+  |             no `PostgresPlayerStore` in the root
 ```
 
 ### Make it compile, then watch it fail
 
-We already know `fetch_one`, so a first attempt might copy `insert`:
+The library itself needs sqlx now, so it moves from `[dev-dependencies]` to `[dependencies]`. The
+store gets a module of its own, `src/postgres_store.rs`, declared in `lib.rs` with
+`mod postgres_store;` and exported with `pub use postgres_store::PostgresPlayerStore;`. A first try:
 
 ```rust
-/// The book with this `id`, or `None` if there isn't one.
-pub async fn find_by_id(&self, id: i64) -> Result<Option<Book>, sqlx::Error> {
-    let row =
-        sqlx::query("SELECT id, title, author, copies_available FROM books WHERE id = $1")
-            .bind(id)
+//! A player store that keeps the league in PostgreSQL.
+
+use sqlx::PgPool;
+
+/// Stores players in a PostgreSQL database.
+pub struct PostgresPlayerStore {
+    pool: PgPool,
+}
+
+impl PostgresPlayerStore {
+    pub fn new(pool: PgPool) -> Self {
+        PostgresPlayerStore { pool }
+    }
+
+    pub async fn record_win(&self, name: &str) -> Result<(), sqlx::Error> {
+        sqlx::query("INSERT INTO players (name, wins) VALUES ($1, 1)")
+            .bind(name)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn get_player_score(&self, name: &str) -> Result<Option<u32>, sqlx::Error> {
+        let wins: u32 = sqlx::query_scalar("SELECT wins FROM players WHERE name = $1")
+            .bind(name)
             .fetch_one(&self.pool)
             .await?;
-
-    Ok(Some(Book {
-        id: row.try_get("id")?,
-        title: row.try_get("title")?,
-        author: row.try_get("author")?,
-        copies_available: row.try_get("copies_available")?,
-    }))
+        Ok(Some(wins))
+    }
 }
 ```
 
+- **`&self`.** The pool does all the bookkeeping about connections and is safe to share, so one
+  store can serve many requests at once.
+- **Placeholders.** `$1` is PostgreSQL's way of marking "a value goes here", and `.bind(name)`
+  supplies it. The SQL text never changes, whatever the name is. That will matter later.
+- **`execute`** is for statements that don't return rows. Every sqlx call can fail, so for now both
+  methods pass `sqlx::Error` on with `?`.
+
+The compiler stops us at `u32`:
+
 ```text
-test books::tests::inserting_a_book_returns_it_with_an_id ... ok
-test books::tests::finds_nothing_for_an_unknown_id ... FAILED
-test books::tests::finds_a_book_by_its_id ... ok
-
----- books::tests::finds_nothing_for_an_unknown_id stdout ----
-
-thread 'books::tests::finds_nothing_for_an_unknown_id' (29130558) panicked at src/books.rs:119:53:
-called `Result::unwrap()` on an `Err` value: RowNotFound
+error[E0277]: the trait bound `u32: sqlx::Decode<'_, Postgres>` is not satisfied
+   --> src/postgres_store.rs:26:14
+    |
+ 26 |             .fetch_one(&self.pool)
+    |              ^^^^^^^^^ the trait `sqlx::Decode<'_, Postgres>` is not implemented for `u32`
+    |
+    = help: the following other types implement trait `sqlx::Decode<'r, DB>`:
+              `f32` implements `sqlx::Decode<'_, Postgres>`
+...
+              `i32` implements `sqlx::Decode<'_, Postgres>`
+              `i32` implements `sqlx::Decode<'_, sqlx::Any>`
+            and 3 others
 ```
 
-`fetch_one` insists on a row. When there's none, it returns the error `RowNotFound`.
+PostgreSQL has no unsigned integers at all, so there's nothing a `u32` could be decoded from. Our
+`wins` column will be an `INTEGER`, which is an `i32` in Rust. But a number of wins can't be
+negative, and our `League` rightly uses `u32`. So we read an `i32` and convert it with
+`u32::try_from`, which fails for negative numbers.
+
+What should happen when it fails? `as u32` would quietly turn -1 into 4294967295, a poker legend.
+We'd rather report it. Neither `sqlx::Error` nor `io::Error` describes "the database holds a number
+that makes no sense", and callers shouldn't have to dig through sqlx's errors anyway. So the store
+gets an error type of its own, in `src/error.rs`, built like the errors in the
+[Error types](error-types.md) chapter:
+
+```rust
+//! What can go wrong when we store and read players.
+
+use std::error::Error;
+use std::fmt;
+
+/// Why a player store could not do what it was asked.
+///
+/// Callers can tell what went wrong without knowing which crate talks to the
+/// database.
+#[derive(Debug)]
+pub enum StoreError {
+    /// The database failed: it can't be reached, a query went wrong, ...
+    Database(sqlx::Error),
+    /// The database holds a number of wins that can't be right.
+    InvalidWins { name: String, wins: i32 },
+}
+
+impl fmt::Display for StoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            StoreError::Database(_) => write!(f, "the database failed"),
+            StoreError::InvalidWins { name, wins } => {
+                write!(
+                    f,
+                    "{name} has {wins} wins in the database, which can't be right"
+                )
+            }
+        }
+    }
+}
+
+impl Error for StoreError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            StoreError::Database(err) => Some(err),
+            StoreError::InvalidWins { .. } => None,
+        }
+    }
+}
+
+/// Lets `?` turn an `sqlx::Error` into a `StoreError`.
+impl From<sqlx::Error> for StoreError {
+    fn from(err: sqlx::Error) -> Self {
+        StoreError::Database(err)
+    }
+}
+```
+
+`Display` describes this error only, and `source` hands out the sqlx error underneath, so whoever
+reports the error can walk down the chain. `lib.rs` exports it with `pub use error::StoreError;`.
+Both methods now return `Result<…, StoreError>`, and thanks to the `From` implementation the `?`s
+convert sqlx's errors on the way out. The score is read as an `i32` and converted:
+
+```rust
+pub async fn get_player_score(&self, name: &str) -> Result<Option<u32>, StoreError> {
+    let wins: i32 = sqlx::query_scalar("SELECT wins FROM players WHERE name = $1")
+        .bind(name)
+        .fetch_one(&self.pool)
+        .await?;
+    Ok(Some(wins_from_column(name, wins)?))
+}
+```
+
+```rust
+/// Turns the wins stored for `name` into a number of wins for the league.
+///
+/// The column is a signed `INTEGER`, because Postgres has no unsigned
+/// numbers. A negative number of wins makes no sense, so it's an error.
+fn wins_from_column(name: &str, wins: i32) -> Result<u32, StoreError> {
+    u32::try_from(wins).map_err(|_| StoreError::InvalidWins {
+        name: name.to_string(),
+        wins,
+    })
+}
+```
+
+It compiles. Run it:
+
+```text
+thread 'records_a_win_and_reads_the_score' (30988485) panicked at tests/postgres_store.rs:16:38:
+called `Result::unwrap()` on an `Err` value: Database(Database(PgDatabaseError { severity: Error, code: "42P01", message: "relation \"players\" does not exist", detail: None, hint: None, position: Some(Original(13)), where: None, schema: None, table: None, column: None, data_type: None, constraint: None, file: Some("parse_relation.c"), line: Some(1498), routine: Some("parserOpenTable") }))
+```
+
+A good red: our code compiled, the SQL reached PostgreSQL, and PostgreSQL answered. "Relation" is
+database-speak for a table, and `position: 13` points at the 13th character of our SQL, where
+`players` starts. Every PostgreSQL error carries a five-character code, here `42P01`, "undefined
+table". The [list of codes](https://www.postgresql.org/docs/current/errcodes-appendix.html) is worth
+a bookmark. The doubled `Database(Database(…))` is our variant, wrapping sqlx's variant, wrapping
+the error PostgreSQL sent.
+
+### Write enough code to make it pass
+
+The database is empty. The table goes into a file of its own, `schema.sql`, next to `Cargo.toml`:
+
+```sql
+-- The table of our poker league. Safe to run more than once.
+
+CREATE TABLE IF NOT EXISTS players (
+    name TEXT    PRIMARY KEY,
+    wins INTEGER NOT NULL CHECK (wins >= 0)
+);
+```
+
+- `PRIMARY KEY` means every name appears at most once, and the database can find a name quickly.
+- `NOT NULL` means a row always has a number of wins. Without it, Rust would need an
+  `Option<i32>` to read the column.
+- `CHECK (wins >= 0)` is the rule a `u32` would have given us for free: the database refuses
+  negative wins.
+
+Who creates the table? The store needs it, so the store makes sure it's there when it's created:
+
+```rust
+/// A store that keeps its players in the database behind `pool`. Creates
+/// the table it needs, unless it's already there.
+pub async fn new(pool: PgPool) -> Result<Self, StoreError> {
+    sqlx::raw_sql(include_str!("../schema.sql"))
+        .execute(&pool)
+        .await?;
+    Ok(PostgresPlayerStore { pool })
+}
+```
+
+- [`include_str!`](https://doc.rust-lang.org/std/macro.include_str.html) pastes the file into the
+  program at compile time, like the HTML page in the WebSockets chapter. There's no file to find at
+  runtime.
+- [`sqlx::raw_sql`](https://docs.rs/sqlx/latest/sqlx/fn.raw_sql.html) sends SQL as it is. It may
+  contain several statements, but it can't take bind parameters. `sqlx::query` is the opposite: one
+  statement, with parameters.
+- Creating the store now talks to the database, so `new` is async and can fail. The test's `given`
+  line becomes `PostgresPlayerStore::new(db.pool.clone()).await.unwrap()`.
+
+`IF NOT EXISTS` makes the script safe to run every time the program starts. It also means the
+script can never *change* a table that's already there. Real projects use **migrations** for that,
+numbered SQL files that are applied one after the other, for example with
+[`sqlx::migrate!`](https://docs.rs/sqlx/latest/sqlx/macro.migrate.html). Our single table doesn't
+need them yet.
+
+```text
+test records_a_win_and_reads_the_score ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+```
+
+### Write the test first
+
+What's the score of someone who never won? The trait says `None`:
+
+```rust
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn an_unknown_player_has_no_score() {
+    // given
+    let db = TestDb::start().await;
+    let store = PostgresPlayerStore::new(db.pool.clone()).await.unwrap();
+
+    // when
+    let score = store.get_player_score("Apollo").await.unwrap();
+
+    // then
+    assert_eq!(score, None);
+}
+```
+
+### Try to run the test
+
+```text
+thread 'an_unknown_player_has_no_score' (31004495) panicked at tests/postgres_store.rs:30:56:
+called `Result::unwrap()` on an `Err` value: Database(RowNotFound)
+```
+
+`fetch_one` insists on a row, and when there's none it fails with `RowNotFound`.
 
 ### Write enough code to make it pass
 
 [`fetch_optional`](https://docs.rs/sqlx/latest/sqlx/query/struct.Query.html#method.fetch_optional)
-gives us `Option<PgRow>` instead, with `None` for no row. We now copy columns into a `Book` in two
-places, so that becomes a function of its own, and `insert` ends with `book_from_row(&row)` as
-well:
+returns `None` instead:
 
 ```rust
-use sqlx::postgres::PgRow;
-use sqlx::{PgPool, Row};
-```
+/// The number of wins of `name`, or `None` if they have never won.
+pub async fn get_player_score(&self, name: &str) -> Result<Option<u32>, StoreError> {
+    let wins: Option<i32> = sqlx::query_scalar("SELECT wins FROM players WHERE name = $1")
+        .bind(name)
+        .fetch_optional(&self.pool)
+        .await?;
 
-```rust
-/// The book with this `id`, or `None` if there isn't one.
-pub async fn find_by_id(&self, id: i64) -> Result<Option<Book>, sqlx::Error> {
-    let row =
-        sqlx::query("SELECT id, title, author, copies_available FROM books WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&self.pool)
-            .await?;
-
-    match row {
-        Some(row) => Ok(Some(book_from_row(&row)?)),
+    match wins {
+        Some(wins) => Ok(Some(wins_from_column(name, wins)?)),
         None => Ok(None),
     }
 }
 ```
 
-and, outside the `impl` block:
+> **Coming from Go:** `database/sql` reports a missing row as the error `sql.ErrNoRows`. In sqlx you
+> say up front how many rows you expect: `fetch_one` when there must be one, `fetch_optional` when
+> there may be none, `fetch_all` for any number. "No row" then shows up as `None` or an empty `Vec`,
+> and the type system makes you deal with it.
 
-```rust
-/// Copies the columns of a row from the `books` table into a `Book`.
-fn book_from_row(row: &PgRow) -> Result<Book, sqlx::Error> {
-    Ok(Book {
-        id: row.try_get("id")?,
-        title: row.try_get("title")?,
-        author: row.try_get("author")?,
-        copies_available: row.try_get("copies_available")?,
-    })
-}
-```
+### Write the test first
 
-All three tests pass.
-
-> **Coming from Go:** `database/sql` reports a missing row as the error `sql.ErrNoRows`, and you
-> check for it with `errors.Is`. In sqlx you decide up front how many rows you expect:
-> `fetch_one` when there must be a row, `fetch_optional` when there may be none, `fetch_all` for
-> any number. "No row" then shows up as `None` or an empty `Vec`, and the type system makes you
-> handle it.
-
-### Listing all books
-
-The next test stores two books and expects them back sorted by title:
+Players win more than once:
 
 ```rust
 #[tokio::test]
 #[ignore = "needs Docker"]
-async fn lists_all_books_sorted_by_title() {
+async fn records_every_win() {
     // given
     let db = TestDb::start().await;
-    let repository = BookRepository::new(db.pool.clone());
-    for book in [
-        new_book("Dune", "Frank Herbert", 2),
-        new_book("Brave New World", "Aldous Huxley", 1),
-    ] {
-        repository.insert(&book).await.unwrap();
-    }
+    let store = PostgresPlayerStore::new(db.pool.clone()).await.unwrap();
 
     // when
-    let books = repository.find_all().await.unwrap();
+    for _ in 0..3 {
+        store.record_win("Floyd").await.unwrap();
+    }
 
     // then
-    let titles: Vec<&str> = books.iter().map(|book| book.title.as_str()).collect();
-    assert_eq!(titles, ["Brave New World", "Dune"]);
+    assert_eq!(store.get_player_score("Floyd").await.unwrap(), Some(3));
 }
 ```
 
-`fetch_all` collects every row into a `Vec<PgRow>`:
-
-```rust
-/// Every book, sorted by title.
-pub async fn find_all(&self) -> Result<Vec<Book>, sqlx::Error> {
-    let rows = sqlx::query("SELECT id, title, author, copies_available FROM books")
-        .fetch_all(&self.pool)
-        .await?;
-
-    rows.iter().map(book_from_row).collect()
-}
-```
-
-The last line turns each row into a `Result<Book, sqlx::Error>`. Collecting an iterator of
-`Result`s into a `Result<Vec<Book>, _>` stops at the first error and returns it. If every row is
-fine, you get them all in a `Vec`.
-
-The doc comment promises sorting, but the SQL doesn't ask for it. The test notices:
+### Try to run the test
 
 ```text
-thread 'books::tests::lists_all_books_sorted_by_title' (29131260) panicked at src/books.rs:156:9:
-assertion `left == right` failed
-  left: ["Dune", "Brave New World"]
- right: ["Brave New World", "Dune"]
+thread 'records_every_win' (31013342) panicked at tests/postgres_store.rs:45:41:
+called `Result::unwrap()` on an `Err` value: Database(Database(PgDatabaseError { severity: Error, code: "23505", message: "duplicate key value violates unique constraint \"players_pkey\"", detail: Some("Key (name)=(Floyd) already exists."), hint: None, position: None, where: None, schema: Some("public"), table: Some("players"), column: None, data_type: None, constraint: Some("players_pkey"), file: Some("nbtinsert.c"), line: Some(666), routine: Some("_bt_check_unique") }))
 ```
 
-Without `ORDER BY`, SQL makes no promise about the order of rows. Here we got them in the order we
-inserted them, which is what usually happens with a small, fresh table. "Usually" is the
-dangerous part. A bigger table, an index, or a new version of PostgreSQL can change it. So
-whenever order matters, say so:
+The second `INSERT` breaks the primary key. Code `23505` means "unique violation", and PostgreSQL
+named the rule for us: `players_pkey`.
+
+### Write enough code to make it pass
+
+The obvious fix: look first, then either add a win or insert the player.
 
 ```rust
-sqlx::query("SELECT id, title, author, copies_available FROM books ORDER BY title")
+/// Records a win for `name`. A player we haven't seen before starts with
+/// one win.
+pub async fn record_win(&self, name: &str) -> Result<(), StoreError> {
+    if self.get_player_score(name).await?.is_some() {
+        sqlx::query("UPDATE players SET wins = wins + 1 WHERE name = $1")
+            .bind(name)
+            .execute(&self.pool)
+            .await?;
+    } else {
+        sqlx::query("INSERT INTO players (name, wins) VALUES ($1, 1)")
+            .bind(name)
+            .execute(&self.pool)
+            .await?;
+    }
+    Ok(())
+}
 ```
 
-All four tests pass.
+`wins = wins + 1` lets the database do the arithmetic on the value it has right now, rather than us
+reading the number, adding one in Rust, and writing it back. All three tests pass.
 
 ### Refactor
 
-`book_from_row` is a chore we'd have to repeat for every struct we store. sqlx can write it for us.
-[`#[derive(sqlx::FromRow)]`](https://docs.rs/sqlx/latest/sqlx/derive.FromRow.html) generates the
-same code, reading one column per field by the field's name:
+The conversion from `i32` to `u32` has a failure case that we can't reach through the database: the
+`CHECK` refuses negative wins. That's no reason to leave it untested. `wins_from_column` is a plain
+function, so it gets plain unit tests in `src/postgres_store.rs`, which run in no time and without
+Docker:
 
 ```rust
-/// A book that is stored in the database.
-#[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
-pub struct Book {
-    pub id: i64,
-    pub title: String,
-    pub author: String,
-    pub copies_available: i32,
-}
-```
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-and [`sqlx::query_as`](https://docs.rs/sqlx/latest/sqlx/fn.query_as.html) works like `query`, but
-turns each row into a type that implements `FromRow`. `book_from_row` and the `Row` import can go:
-
-```rust
-impl BookRepository {
-    pub fn new(pool: PgPool) -> BookRepository {
-        BookRepository { pool }
+    #[test]
+    fn turns_a_number_of_wins_from_the_database_into_a_u32() {
+        assert!(matches!(wins_from_column("Cleo", 3), Ok(3)));
     }
 
-    /// Stores `new_book` and returns it as a `Book`, with the id the database gave it.
-    pub async fn insert(&self, new_book: &NewBook) -> Result<Book, sqlx::Error> {
-        sqlx::query_as(
-            "INSERT INTO books (title, author, copies_available)
-             VALUES ($1, $2, $3)
-             RETURNING id, title, author, copies_available",
-        )
-        .bind(&new_book.title)
-        .bind(&new_book.author)
-        .bind(new_book.copies_available)
-        .fetch_one(&self.pool)
-        .await
-    }
+    #[test]
+    fn refuses_a_negative_number_of_wins() {
+        let result = wins_from_column("Cleo", -1);
 
-    /// The book with this `id`, or `None` if there isn't one.
-    pub async fn find_by_id(&self, id: i64) -> Result<Option<Book>, sqlx::Error> {
-        sqlx::query_as("SELECT id, title, author, copies_available FROM books WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&self.pool)
-            .await
-    }
-
-    /// Every book, sorted by title.
-    pub async fn find_all(&self) -> Result<Vec<Book>, sqlx::Error> {
-        sqlx::query_as("SELECT id, title, author, copies_available FROM books ORDER BY title")
-            .fetch_all(&self.pool)
-            .await
+        assert!(
+            matches!(&result, Err(StoreError::InvalidWins { name, wins: -1 }) if name == "Cleo"),
+            "got {result:?}"
+        );
     }
 }
 ```
 
-We never write `Book` in the calls. Rust infers it from the return type: `fetch_optional` has to
-produce an `Option<Book>`, so `query_as` must build `Book`s.
-
-The derive changes nothing about *when* things are checked. The column names and types are still
-matched against the struct at runtime. Leave `copies_available` out of a `SELECT` and the test
-fails with a `ColumnNotFound` error. That's one reason to list the columns rather than write
-`SELECT *`. The query says exactly what the struct needs, and a column added to the table later
-won't change what the query returns.
-
-The tests still pass. The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v3).
-
-## Changing and removing books
-
-Copies get bought and lost, and books get removed from the catalogue. Time for `UPDATE` and
-`DELETE`.
-
-### Write the test first
-
-```rust
-#[tokio::test]
-#[ignore = "needs Docker"]
-async fn updates_a_book() {
-    // given
-    let db = TestDb::start().await;
-    let repository = BookRepository::new(db.pool.clone());
-    let stored = repository
-        .insert(&new_book("Dune", "Frank Herbert", 2))
-        .await
-        .unwrap();
-    let changed = Book {
-        copies_available: 5,
-        ..stored.clone()
-    };
-
-    // when
-    repository.update(&changed).await.unwrap();
-
-    // then
-    let found = repository.find_by_id(stored.id).await.unwrap();
-    assert_eq!(found, Some(changed));
-}
-```
-
-`..stored.clone()` is the **struct update syntax**: take every field we didn't name from this other
-value.
-
-### Write enough code to make it pass
-
-After the compiler complains about the missing method, we write it:
-
-```rust
-/// Saves the title, author and copies of `book`, which must already be stored.
-pub async fn update(&self, book: &Book) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "UPDATE books SET title = $1, author = $2, copies_available = $3 WHERE id = $4",
-    )
-    .bind(&book.title)
-    .bind(&book.author)
-    .bind(book.copies_available)
-    .bind(book.id)
-    .execute(&self.pool)
-    .await?;
-
-    Ok(())
-}
-```
-
-`UPDATE` returns no rows, so we use `execute` again. The test passes.
-
-### Updating a book that isn't there
-
-What should happen when we update a book that doesn't exist? Nothing gets updated, and the caller
-should hear about it. We want an error, and we want a *specific* one, so the caller can tell
-"no such book" from "the database is down".
-
-sqlx has an error that looks right, `sqlx::Error::RowNotFound`, but using it would tie every
-caller to sqlx. Code that uses the repository shouldn't need to know which crate talks to the
-database, or that there's a database at all. So the repository gets an error type of its own, in
-`src/error.rs`, declared with `pub mod error;` in `lib.rs`. The test says what we want:
-
-```rust
-#[tokio::test]
-#[ignore = "needs Docker"]
-async fn updating_an_unknown_book_fails_with_not_found() {
-    // given
-    let db = TestDb::start().await;
-    let repository = BookRepository::new(db.pool.clone());
-    let unknown = Book {
-        id: 42,
-        title: "The Book of Sand".to_string(),
-        author: "Jorge Luis Borges".to_string(),
-        copies_available: 1,
-    };
-
-    // when
-    let result = repository.update(&unknown).await;
-
-    // then
-    assert!(
-        matches!(result, Err(RepositoryError::NotFound)),
-        "expected NotFound, got {result:?}"
-    );
-}
-```
-
-`sqlx::Error` doesn't implement `PartialEq`, so we can't compare results with `assert_eq!`. The
+`sqlx::Error` doesn't implement `PartialEq`, and so neither can `StoreError`. The
 [`matches!`](https://doc.rust-lang.org/std/macro.matches.html) macro checks a value against a
-pattern instead, and the message after the condition shows what we got if the check fails.
+pattern instead, and the `if` after the pattern adds a condition, here on the name.
 
-It's built like the `DictionaryError` from the [Maps](maps.md) chapter: an enum, `Display` for
-people and `Error` so it fits in with other errors. This one also wraps another error, so `source`
-gives access to the cause. The [Error types](error-types.md) chapter goes deeper into that.
+Test at the lowest level that can see the behaviour. The SQL needs a real database. The arithmetic
+around it doesn't.
 
-```rust
-//! What can go wrong when we store and read books.
+The code so far is in [v2](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v2).
 
-use std::error::Error;
-use std::fmt;
+## Many wins at once
 
-/// Why a repository operation failed.
-///
-/// Callers match on these variants. They never have to look inside an `sqlx::Error`.
-#[derive(Debug)]
-pub enum RepositoryError {
-    /// There's no book with that id.
-    NotFound,
-    /// Anything else: the database is down, the SQL is wrong, ...
-    Database(sqlx::Error),
-}
-
-impl fmt::Display for RepositoryError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            RepositoryError::NotFound => write!(f, "no such book"),
-            RepositoryError::Database(_) => write!(f, "the database failed"),
-        }
-    }
-}
-
-impl Error for RepositoryError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            RepositoryError::Database(err) => Some(err),
-            _ => None,
-        }
-    }
-}
-
-/// Lets `?` turn an `sqlx::Error` into a `RepositoryError`.
-impl From<sqlx::Error> for RepositoryError {
-    fn from(err: sqlx::Error) -> Self {
-        RepositoryError::Database(err)
-    }
-}
-```
-
-Every method now returns `Result<…, RepositoryError>`. Thanks to the `From` implementation, the `?`
-after each `.await` converts sqlx's errors for us. The methods that ended with a bare `.await` need
-a `?` and an `Ok` now, for example:
-
-```rust
-/// Every book, sorted by title.
-pub async fn find_all(&self) -> Result<Vec<Book>, RepositoryError> {
-    let books =
-        sqlx::query_as("SELECT id, title, author, copies_available FROM books ORDER BY title")
-            .fetch_all(&self.pool)
-            .await?;
-    Ok(books)
-}
-```
-
-The tests compile again, and the new one fails:
-
-```text
-thread 'books::tests::updating_an_unknown_book_fails_with_not_found' (29150812) panicked at src/books.rs:225:9:
-expected NotFound, got Ok(())
-```
-
-An `UPDATE` that matches no rows isn't an error to PostgreSQL. It updated everything we asked for:
-nothing. But it does tell us how many rows it changed, and `execute` passes that on:
-
-```rust
-/// Saves the title, author and copies of `book`, which must already be stored.
-pub async fn update(&self, book: &Book) -> Result<(), RepositoryError> {
-    let result = sqlx::query(
-        "UPDATE books SET title = $1, author = $2, copies_available = $3 WHERE id = $4",
-    )
-    .bind(&book.title)
-    .bind(&book.author)
-    .bind(book.copies_available)
-    .bind(book.id)
-    .execute(&self.pool)
-    .await?;
-
-    if result.rows_affected() == 0 {
-        return Err(RepositoryError::NotFound);
-    }
-    Ok(())
-}
-```
-
-Green. `DELETE` works the same way. Its two tests, `deletes_a_book` and
-`deleting_an_unknown_book_fails_with_not_found`, look just like the ones for `update`:
-
-```rust
-/// Removes the book with this `id`.
-pub async fn delete(&self, id: i64) -> Result<(), RepositoryError> {
-    let result = sqlx::query("DELETE FROM books WHERE id = $1")
-        .bind(id)
-        .execute(&self.pool)
-        .await?;
-
-    if result.rows_affected() == 0 {
-        return Err(RepositoryError::NotFound);
-    }
-    Ok(())
-}
-```
-
-### One title, one book
-
-A library catalogue shouldn't list the same title twice. Let's say so in a test:
-
-```rust
-#[tokio::test]
-#[ignore = "needs Docker"]
-async fn refuses_a_second_book_with_the_same_title() {
-    // given
-    let db = TestDb::start().await;
-    let repository = BookRepository::new(db.pool.clone());
-    repository
-        .insert(&new_book("Dune", "Frank Herbert", 2))
-        .await
-        .unwrap();
-
-    // when
-    let result = repository
-        .insert(&new_book("Dune", "Someone Else", 1))
-        .await;
-
-    // then
-    assert!(
-        matches!(result, Err(RepositoryError::DuplicateTitle)),
-        "expected DuplicateTitle, got {result:?}"
-    );
-}
-```
-
-Add a `DuplicateTitle` variant to the enum (and a line for it in `Display`) to make it compile, and
-run it:
-
-```text
-thread 'books::tests::refuses_a_second_book_with_the_same_title' (29136443) panicked at src/books.rs:286:9:
-expected DuplicateTitle, got Ok(Book { id: 2, title: "Dune", author: "Someone Else", copies_available: 1 })
-```
-
-We could check for an existing title in Rust before inserting, with a `SELECT` first. But between
-our `SELECT` and our `INSERT`, another request could insert the same title, and we'd have two
-copies anyway. The database is the one place that sees every write, so we let it enforce the rule
-with a `UNIQUE` constraint in `schema.sql`:
-
-```sql
-    title            TEXT      NOT NULL UNIQUE,
-```
-
-```text
-thread 'books::tests::refuses_a_second_book_with_the_same_title' (29136704) panicked at src/books.rs:286:9:
-expected DuplicateTitle, got Err(Database(Database(PgDatabaseError { severity: Error, code: "23505", message: "duplicate key value violates unique constraint \"books_title_key\"", detail: Some("Key (title)=(Dune) already exists."), hint: None, position: None, where: None, schema: Some("public"), table: Some("books"), column: None, data_type: None, constraint: Some("books_title_key"), file: Some("nbtinsert.c"), line: Some(666), routine: Some("_bt_check_unique") })))
-```
-
-The database refuses the second book. The doubled `Database(Database(…))` is our variant wrapping
-sqlx's `Error::Database` variant, which wraps the error PostgreSQL sent. It has everything we need:
-code `23505` means "unique violation", and the `constraint` field names the rule that was broken.
-PostgreSQL named it `books_title_key` for us, from the table and the column.
-
-The `From` implementation is where sqlx's errors turn into ours, so that's where this one gets its
-variant:
-
-```rust
-/// Lets `?` turn an `sqlx::Error` into a `RepositoryError`.
-///
-/// Errors that break one of our constraints get their own variant.
-/// Postgres names the constraint in the error.
-impl From<sqlx::Error> for RepositoryError {
-    fn from(err: sqlx::Error) -> Self {
-        let constraint = err
-            .as_database_error()
-            .and_then(|db_err| db_err.constraint());
-        match constraint {
-            Some("books_title_key") => RepositoryError::DuplicateTitle,
-            _ => RepositoryError::Database(err),
-        }
-    }
-}
-```
-
-[`as_database_error`](https://docs.rs/sqlx/latest/sqlx/enum.Error.html#method.as_database_error)
-gives us the database's error, if this is one, and
-[`constraint`](https://docs.rs/sqlx/latest/sqlx/error/trait.DatabaseError.html#method.constraint)
-the name of the constraint it broke, if any. sqlx also offers
-`is_unique_violation()`, and `code()` for the raw `23505`. Those tell you *some* unique constraint
-was broken, but our table already has two (a primary key is unique too). The constraint's name
-says exactly which rule it was. All tests pass.
-
-From now on, callers of the repository can write `Err(RepositoryError::DuplicateTitle) => …` and
-never see an `sqlx::Error`, except wrapped inside `Database` for problems they can't do anything
-about anyway.
-
-### Quotes, and SQL injection
-
-Every query so far has been a fixed string with placeholders. You may have wondered why we bother.
-Wouldn't it be simpler to put the values straight into the SQL with `format!`? Let's find out with
-a new feature: finding the books by an author.
-
-```rust
-#[tokio::test]
-#[ignore = "needs Docker"]
-async fn finds_books_by_an_author_with_a_quote_in_their_name() {
-    // given
-    let db = TestDb::start().await;
-    let repository = BookRepository::new(db.pool.clone());
-    for book in [
-        new_book("The Third Policeman", "Flann O'Brien", 1),
-        new_book("Dune", "Frank Herbert", 2),
-        new_book("At Swim-Two-Birds", "Flann O'Brien", 1),
-    ] {
-        repository.insert(&book).await.unwrap();
-    }
-
-    // when
-    let books = repository.find_by_author("Flann O'Brien").await.unwrap();
-
-    // then
-    assert_eq!(titles(&books), ["At Swim-Two-Birds", "The Third Policeman"]);
-}
-
-#[tokio::test]
-#[ignore = "needs Docker"]
-async fn an_author_name_is_never_run_as_sql() {
-    // given
-    let db = TestDb::start().await;
-    let repository = BookRepository::new(db.pool.clone());
-    repository
-        .insert(&new_book("Dune", "Frank Herbert", 2))
-        .await
-        .unwrap();
-
-    // when
-    let books = repository
-        .find_by_author("nobody' OR 'a' = 'a")
-        .await
-        .unwrap();
-
-    // then
-    assert_eq!(books, []);
-}
-
-fn titles(books: &[Book]) -> Vec<&str> {
-    books.iter().map(|book| book.title.as_str()).collect()
-}
-```
-
-The second test looks odd, but bear with it. (`titles` also tidies up
-`lists_all_books_sorted_by_title`.) Here's the `format!` version:
-
-```rust
-/// Every book by `author`, sorted by title.
-pub async fn find_by_author(&self, author: &str) -> Result<Vec<Book>, RepositoryError> {
-    let sql = format!(
-        "SELECT id, title, author, copies_available FROM books
-         WHERE author = '{author}'
-         ORDER BY title"
-    );
-    let books = sqlx::query_as(&sql).fetch_all(&self.pool).await?;
-    Ok(books)
-}
-```
-
-```text
-error[E0277]: dynamic SQL strings should be audited for possible injections
-   --> src/books.rs:75:36
-    |
- 75 |         let books = sqlx::query_as(&sql).fetch_all(&self.pool).await?;
-    |                     -------------- ^^^^ dynamic SQL string
-    |                     |
-    |                     required by a bound introduced by this call
-    |
-    = help: the trait `SqlSafeStr` is not implemented for `&std::string::String`
-    = note: prefer literal SQL strings with bind parameters or `QueryBuilder` to add dynamic data to a query.
-
-            To bypass this error, manually audit for potential injection vulnerabilities and wrap with `AssertSqlSafe()`.
-            For details, see the docs for `SqlSafeStr`.
-
-    = note: this trait is only implemented for `&'static str`, not all `&str` like the compiler error may suggest
-```
-
-sqlx won't take it. Since version 0.9, `query`, `query_as` and friends accept only SQL that
-implements [`SqlSafeStr`](https://docs.rs/sqlx/latest/sqlx/trait.SqlSafeStr.html), and the only
-string type that does is `&'static str`: text written into the program, like all our queries so
-far. A `String` built at runtime might contain anything. You can override the check by wrapping
-the string in `AssertSqlSafe` (from `use sqlx::AssertSqlSafe;`), which means "I have checked
-this, trust me". Let's do that, to see what sqlx is protecting us from:
-
-```rust
-let books = sqlx::query_as(AssertSqlSafe(sql))
-    .fetch_all(&self.pool)
-    .await?;
-```
-
-It compiles, and both tests fail:
-
-```text
----- books::tests::an_author_name_is_never_run_as_sql stdout ----
-
-thread 'books::tests::an_author_name_is_never_run_as_sql' (29137811) panicked at src/books.rs:331:9:
-assertion `left == right` failed
-  left: [Book { id: 1, title: "Dune", author: "Frank Herbert", copies_available: 2 }]
- right: []
-
----- books::tests::finds_books_by_an_author_with_a_quote_in_their_name stdout ----
-
-thread 'books::tests::finds_books_by_an_author_with_a_quote_in_their_name' (29137812) panicked at src/books.rs:307:70:
-called `Result::unwrap()` on an `Err` value: Database(Database(PgDatabaseError { severity: Error, code: "42601", message: "syntax error at or near \"Brien\"", detail: None, hint: None, position: Some(Original(92)), where: None, schema: None, table: None, column: None, data_type: None, constraint: None, file: Some("scan.l"), line: Some(1236), routine: Some("scanner_yyerror") }))
-```
-
-Look at the SQL that `format!` built for Flann O'Brien:
-
-```sql
-WHERE author = 'Flann O'Brien'
-```
-
-In SQL a single quote ends a string. PostgreSQL reads `'Flann O'` as the string, then finds the
-word `Brien` where it expected the end of the condition, and gives up with a syntax error.
-
-The second test is worse, because there's no error at all. Our "author" contains quotes in just the
-right places:
-
-```sql
-WHERE author = 'nobody' OR 'a' = 'a'
-```
-
-That's valid SQL, and the condition is true for every row, so we got every book in the library.
-This is **SQL injection**: text from a user becomes part of the SQL and changes what it does. Here
-it lists some books. In a table of users and passwords, the same trick logs someone in without a
-password. It's one of the oldest and most common security holes there is.
-
-Escaping quotes by hand (writing `''` for `'`) is a race you'll eventually lose: there are other
-special characters, other encodings, and other databases with other rules. The real fix is the one
-we've used all along. Take `AssertSqlSafe` and `format!` out again and bind the value:
-
-```rust
-/// Every book by `author`, sorted by title.
-pub async fn find_by_author(&self, author: &str) -> Result<Vec<Book>, RepositoryError> {
-    let books = sqlx::query_as(
-        "SELECT id, title, author, copies_available FROM books
-         WHERE author = $1
-         ORDER BY title",
-    )
-    .bind(author)
-    .fetch_all(&self.pool)
-    .await?;
-    Ok(books)
-}
-```
-
-Both tests pass. Why is this safe, where `format!` wasn't? Because the SQL text and the values
-never get mixed. sqlx sends PostgreSQL the query with its `$1` in one message, and PostgreSQL
-parses it before it has seen any values. The values follow in a separate message, as plain data.
-By then there's no parsing left to do, so no value can change the shape of the query, however many
-quotes it contains.
-
-The `SqlSafeStr` check is only a speed bump, but it's a good one. If you ever really need to
-build SQL at runtime, say a `WHERE` clause with a varying number of filters, use sqlx's
-[`QueryBuilder`](https://docs.rs/sqlx/latest/sqlx/struct.QueryBuilder.html), which adds values as
-bind parameters as you go.
-
-The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v4).
-
-## Lending books: transactions
-
-Now the library opens its doors. Members borrow books, and every loan has to be recorded. A
-second table holds the loans:
-
-```sql
-CREATE TABLE IF NOT EXISTS loans (
-    id      BIGSERIAL PRIMARY KEY,
-    book_id BIGINT    NOT NULL REFERENCES books (id),
-    member  TEXT      NOT NULL
-);
-```
-
-`REFERENCES books (id)` is a **foreign key**: the database refuses a loan for a book that doesn't
-exist. A loan comes back from the database as a struct, like a book:
-
-```rust
-/// One copy of a book, lent to a member of the library.
-#[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
-pub struct Loan {
-    pub id: i64,
-    pub book_id: i64,
-    pub member: String,
-}
-```
+Our web server handles many requests at the same time, and so does the database. One player's wins
+can easily arrive together: two browsers, or a browser and the command line app. Does the store
+still count correctly?
 
 ### Write the test first
 
-Lending a book does two things: it records a loan, and it takes a copy off the shelf.
+```rust
+use futures_util::future::join_all;
+```
 
 ```rust
 #[tokio::test]
 #[ignore = "needs Docker"]
-async fn lending_a_book_records_a_loan_and_takes_a_copy() {
+async fn counts_every_win_when_many_arrive_at_once() {
     // given
     let db = TestDb::start().await;
-    let repository = BookRepository::new(db.pool.clone());
-    let book = repository
-        .insert(&new_book("Dune", "Frank Herbert", 2))
-        .await
-        .unwrap();
+    let store = PostgresPlayerStore::new(db.pool.clone()).await.unwrap();
 
     // when
-    let loan = repository.lend(book.id, "alice").await.unwrap();
+    let results = join_all((0..20).map(|_| store.record_win("Chris"))).await;
 
     // then
-    assert_eq!(repository.loans_of("alice").await.unwrap(), [loan]);
-    assert_eq!(copies_available(&repository, book.id).await, 1);
-}
-
-async fn copies_available(repository: &BookRepository, id: i64) -> i32 {
-    let book = repository.find_by_id(id).await.unwrap().unwrap();
-    book.copies_available
+    for result in results {
+        result.unwrap();
+    }
+    assert_eq!(store.get_player_score("Chris").await.unwrap(), Some(20));
 }
 ```
 
-### Write enough code to make it pass
+[`join_all`](https://docs.rs/futures-util/latest/futures_util/future/fn.join_all.html), from the
+futures-util crate we already use for the WebSocket tests, takes a list of futures, runs them all at
+the same time and waits until every one has finished. Each `record_win` borrows its own connection
+from the pool for every query. By default a pool holds up to ten connections, so up to ten queries
+are on their way to the database at any moment.
 
-Two statements, one for each thing lending does, and a query to list a member's loans:
-
-```rust
-/// Lends a copy of the book to `member`: records a loan and takes a copy
-/// off the shelf.
-pub async fn lend(&self, book_id: i64, member: &str) -> Result<Loan, RepositoryError> {
-    let loan = sqlx::query_as(
-        "INSERT INTO loans (book_id, member) VALUES ($1, $2) RETURNING id, book_id, member",
-    )
-    .bind(book_id)
-    .bind(member)
-    .fetch_one(&self.pool)
-    .await?;
-
-    sqlx::query("UPDATE books SET copies_available = copies_available - 1 WHERE id = $1")
-        .bind(book_id)
-        .execute(&self.pool)
-        .await?;
-
-    Ok(loan)
-}
-
-/// The loans of `member`, oldest first.
-pub async fn loans_of(&self, member: &str) -> Result<Vec<Loan>, RepositoryError> {
-    let loans =
-        sqlx::query_as("SELECT id, book_id, member FROM loans WHERE member = $1 ORDER BY id")
-            .bind(member)
-            .fetch_all(&self.pool)
-            .await?;
-    Ok(loans)
-}
-```
-
-`copies_available - 1` lets the database do the arithmetic on the value it has right now, instead
-of us reading the number, subtracting in Rust and writing it back. That's both shorter and safe
-when two loans happen at once, as we'll see. The test passes.
-
-### No copies left
-
-What if every copy is already lent out?
-
-```rust
-#[tokio::test]
-#[ignore = "needs Docker"]
-async fn lending_a_book_without_copies_fails_and_leaves_no_loan_behind() {
-    // given
-    let db = TestDb::start().await;
-    let repository = BookRepository::new(db.pool.clone());
-    let book = repository
-        .insert(&new_book("Dune", "Frank Herbert", 0))
-        .await
-        .unwrap();
-
-    // when
-    let result = repository.lend(book.id, "alice").await;
-
-    // then
-    assert!(
-        matches!(result, Err(RepositoryError::NoCopiesLeft)),
-        "expected NoCopiesLeft, got {result:?}"
-    );
-    assert_eq!(repository.loans_of("alice").await.unwrap(), []);
-}
-```
-
-With a `NoCopiesLeft` variant added to the error, it compiles and fails:
+### Try to run the test
 
 ```text
-thread 'books::tests::lending_a_book_without_copies_fails_and_leaves_no_loan_behind' (29142502) panicked at src/books.rs:405:9:
-expected NoCopiesLeft, got Ok(Loan { id: 1, book_id: 1, member: "alice" })
+thread 'counts_every_win_when_many_arrive_at_once' (31031473) panicked at tests/postgres_store.rs:65:16:
+called `Result::unwrap()` on an `Err` value: Database(Database(PgDatabaseError { severity: Error, code: "23505", message: "duplicate key value violates unique constraint \"players_pkey\"", detail: Some("Key (name)=(Chris) already exists."), hint: None, position: None, where: None, schema: Some("public"), table: Some("players"), column: None, data_type: None, constraint: Some("players_pkey"), file: Some("nbtinsert.c"), line: Some(666), routine: Some("_bt_check_unique") }))
 ```
 
-Alice got a book that wasn't there, and Dune now has -1 copies. Back when the compiler wouldn't let
-us use `u32`, we said the database should refuse negative numbers. A `CHECK` constraint does that:
-
-```sql
-    copies_available INTEGER   NOT NULL CHECK (copies_available >= 0)
-```
+It failed in five runs out of five. Here's what happens when two wins for Chris arrive together:
 
 ```text
-thread 'books::tests::lending_a_book_without_copies_fails_and_leaves_no_loan_behind' (29142668) panicked at src/books.rs:405:9:
-expected NoCopiesLeft, got Err(Database(Database(PgDatabaseError { severity: Error, code: "23514", message: "new row for relation \"books\" violates check constraint \"books_copies_available_check\"", detail: Some("Failing row contains (1, Dune, Frank Herbert, -1)."), hint: None, position: None, where: None, schema: Some("public"), table: Some("books"), column: None, data_type: None, constraint: Some("books_copies_available_check"), file: Some("execMain.c"), line: Some(2076), routine: Some("ExecConstraints") })))
+win A: SELECT wins FROM players WHERE name = 'Chris'   -> no row
+win B: SELECT wins FROM players WHERE name = 'Chris'   -> no row
+win A: INSERT INTO players ... ('Chris', 1)            -> ok
+win B: INSERT INTO players ... ('Chris', 1)            -> duplicate key!
 ```
 
-The `UPDATE` would have made the row `(1, Dune, Frank Herbert, -1)`, and the database refused. We
-know where to turn that into our own error:
+Each request makes its decision on information that's out of date by the time it acts. This is
+called a **race condition**, and "read, then write" is its classic shape. Notice that our tests from
+the previous section never saw it. They send one request at a time, and one request at a time the
+code is correct.
 
-```rust
-match constraint {
-    Some("books_title_key") => RepositoryError::DuplicateTitle,
-    Some("books_copies_available_check") => RepositoryError::NoCopiesLeft,
-    _ => RepositoryError::Database(err),
-}
-```
+### What about a transaction?
 
-```text
-thread 'books::tests::lending_a_book_without_copies_fails_and_leaves_no_loan_behind' (29142880) panicked at src/books.rs:409:9:
-assertion `left == right` failed
-  left: [Loan { id: 1, book_id: 1, member: "alice" }]
- right: []
-```
-
-Now we get the right error, but look at the second assertion. Alice has a loan for a book she never
-got. The `INSERT` worked, the `UPDATE` failed, and nothing undid the `INSERT`. Our library's records
-say a copy is lent out that's still on the shelf.
-
-You could swap the two statements, so the `UPDATE` fails before anything is inserted. That fixes
-this test, but not the problem: any failure between two statements leaves half of the change behind.
-The program could crash, the connection could drop, or the second statement could break a different
-rule. We need both statements to happen, or neither. That's what a **transaction** is for.
-
-### Write enough code to make it pass
-
-[`pool.begin()`](https://docs.rs/sqlx/latest/sqlx/struct.Pool.html#method.begin) takes a connection
-from the pool and starts a transaction on it. Every statement of the transaction has to run on that
-one connection, so we pass the transaction to the queries instead of the pool:
+A **transaction** groups statements so that they take effect together or not at all. It sounds like
+exactly what we need, so let's try. [`pool.begin()`](https://docs.rs/sqlx/latest/sqlx/struct.Pool.html#method.begin)
+takes a connection from the pool and starts a transaction on it. All statements of a transaction
+have to run on that one connection, so the queries get the transaction instead of the pool:
 
 ```rust
 let mut tx = self.pool.begin().await?;
 
-let loan = sqlx::query_as(
-    "INSERT INTO loans (book_id, member) VALUES ($1, $2) RETURNING id, book_id, member",
-)
-.bind(book_id)
-.bind(member)
-.fetch_one(&mut tx)
-.await?;
+let wins: Option<i32> = sqlx::query_scalar("SELECT wins FROM players WHERE name = $1")
+    .bind(name)
+    .fetch_optional(&mut tx)
+    .await?;
 ```
 
 ```text
 error[E0277]: the trait bound `&mut Transaction<'_, Postgres>: Executor<'_>` is not satisfied
-   --> src/books.rs:130:20
+   --> src/postgres_store.rs:29:29
     |
-130 |         .fetch_one(&mut tx)
-    |          --------- ^^^^^^^ the trait `Executor<'_>` is not implemented for `&mut Transaction<'_, Postgres>`
-    |          |
-    |          required by a bound introduced by this call
+ 29 |             .fetch_optional(&mut tx)
+    |              -------------- ^^^^^^^ the trait `Executor<'_>` is not implemented for `&mut Transaction<'_, Postgres>`
+    |              |
+    |              required by a bound introduced by this call
     |
 help: the following other types implement trait `Executor<'c>`
 ...
-   ::: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sqlx-postgres-0.9.1/src/connection/executor.rs:444:1
-    |
 444 |   impl<'c> Executor<'c> for &'c mut PgConnection {
-    |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `&'c mut PgConnection` implements `Executor<'c>`
+...
+ 12 | / impl<'p, DB: Database> Executor<'p> for &'_ Pool<DB>
 ```
 
 The `fetch_*` and `execute` methods accept an
-[`Executor`](https://docs.rs/sqlx/latest/sqlx/trait.Executor.html): something that can run a query.
-A `&Pool` is one, as we've been using all along, and the list shows that a `&mut PgConnection` is
-another. A `Transaction` isn't, but it *derefs* to the connection it runs on, the same way a
-`String` derefs to a `str`. So `*tx` is that `PgConnection`, and `&mut *tx` borrows it mutably for
-one query. It has to be `&mut` because a connection can only do one thing at a time. Here's the
-whole method:
+[`Executor`](https://docs.rs/sqlx/latest/sqlx/trait.Executor.html), something that can run a query.
+The list shows a `&Pool`, which we've used all along, and a `&mut PgConnection`. A `Transaction` isn't,
+but it *derefs* to the connection it runs on, the way a `String` derefs to a `str`. So `*tx` is that
+connection, and `&mut *tx` borrows it for one query. It must be `&mut` because a connection does one
+thing at a time. Here's the whole attempt:
 
 ```rust
-/// Lends a copy of the book to `member`: records a loan and takes a copy
-/// off the shelf. Either both happen, or neither does.
-pub async fn lend(&self, book_id: i64, member: &str) -> Result<Loan, RepositoryError> {
+pub async fn record_win(&self, name: &str) -> Result<(), StoreError> {
     let mut tx = self.pool.begin().await?;
 
-    let loan = sqlx::query_as(
-        "INSERT INTO loans (book_id, member) VALUES ($1, $2) RETURNING id, book_id, member",
-    )
-    .bind(book_id)
-    .bind(member)
-    .fetch_one(&mut *tx)
-    .await?;
-
-    sqlx::query("UPDATE books SET copies_available = copies_available - 1 WHERE id = $1")
-        .bind(book_id)
-        .execute(&mut *tx)
+    let wins: Option<i32> = sqlx::query_scalar("SELECT wins FROM players WHERE name = $1")
+        .bind(name)
+        .fetch_optional(&mut *tx)
         .await?;
 
+    if wins.is_some() {
+        sqlx::query("UPDATE players SET wins = wins + 1 WHERE name = $1")
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
+    } else {
+        sqlx::query("INSERT INTO players (name, wins) VALUES ($1, 1)")
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
+    }
+
     tx.commit().await?;
-    Ok(loan)
+    Ok(())
 }
 ```
 
-The tests pass. There's no explicit rollback anywhere, so how did the loan disappear? When the
-`UPDATE` fails, `?` returns early, `tx` goes out of scope and is dropped, and a `Transaction` that's
-dropped before `commit` **rolls back**. Until `commit`, nobody else can see the new loan, and after
-a rollback it's as if it never existed. The ownership rules you've been learning do the cleanup:
-there's no code path that forgets it.
+There's no rollback in sight. If any `?` returns early, `tx` is dropped, and a transaction that's
+dropped before `commit` **rolls back**. Ownership does the cleanup, so no code path can forget it.
+`commit` takes `tx` by value, so after committing, the compiler won't let you use it again.
 
-> **Coming from Go:** in Go you'd write `defer tx.Rollback()` right after `db.BeginTx`, and rely on
-> `Rollback` doing nothing after a successful `Commit`. In Rust the `Drop` of the transaction does
-> that job, so you can't forget it. Note that `commit` takes `tx` by value: after committing, the
-> compiler won't let you use the transaction again.
+> **Coming from Go:** you'd write `defer tx.Rollback()` right after `BeginTx`, relying on `Rollback`
+> doing nothing after a successful `Commit`. In Rust, the transaction's `Drop` does that job.
 
-### Two members, one copy
+Run the test:
 
-There's one more thing our database now does for us. Suppose Alice and Bob ask for the last copy of
-Dune at the same moment:
+```text
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 1.18s
+```
+
+Three runs, three passes. Fixed? Be suspicious of a race that goes away. The pool starts with a
+single open connection and opens more only when they're asked for, which takes a few milliseconds
+each: a network round trip, a login, a new server process. Our first transaction grabbed the one
+open connection and was done before the others had even connected. By then Chris existed, and
+everybody else took the `UPDATE` path. The test passed because it wasn't really concurrent.
+
+A concurrency test should make things happen at the same time, so let's open all the connections
+before the wins arrive (with `use sqlx::PgPool;` at the top of the test file):
+
+```rust
+/// Opens as many connections as the pool may hold, so that the queries that
+/// follow run at the same time instead of waiting for new connections.
+async fn open_all_connections(pool: &PgPool) {
+    let max = pool.options().get_max_connections();
+    let connections = join_all((0..max).map(|_| pool.acquire())).await;
+    for connection in connections {
+        connection.expect("could not open a connection");
+    }
+}
+```
+
+```rust
+// given
+let db = TestDb::start().await;
+let store = PostgresPlayerStore::new(db.pool.clone()).await.unwrap();
+open_all_connections(&db.pool).await;
+```
+
+`acquire` borrows a connection from the pool, opening it if needed, and dropping it gives it back
+open. The store shares the pool with `db.pool`, so it gets warm connections. And now:
+
+```text
+thread 'counts_every_win_when_many_arrive_at_once' (31043214) panicked at tests/postgres_store.rs:68:16:
+called `Result::unwrap()` on an `Err` value: Database(Database(PgDatabaseError { severity: Error, code: "23505", message: "duplicate key value violates unique constraint \"players_pkey\"", detail: Some("Key (name)=(Chris) already exists."), hint: None, position: None, where: None, schema: Some("public"), table: Some("players"), column: None, data_type: None, constraint: Some("players_pkey"), file: Some("nbtinsert.c"), line: Some(666), routine: Some("_bt_check_unique") }))
+```
+
+The same error, in spite of the transaction. A transaction makes its statements *all or nothing*,
+but it doesn't put other transactions on hold. With PostgreSQL's default settings, two transactions
+can both look for Chris, both find nothing, and both insert. The second `INSERT` waits for the first
+transaction to finish and then fails. (Stricter
+[isolation levels](https://www.postgresql.org/docs/current/transaction-iso.html) exist, but then you
+have to retry transactions that the database aborts.)
+
+### Write enough code to make it pass
+
+The real problem is that we split one decision over two statements. PostgreSQL can do both in one,
+with an "upsert":
+
+```rust
+/// Records a win for `name`. A player we haven't seen before starts with
+/// one win.
+pub async fn record_win(&self, name: &str) -> Result<(), StoreError> {
+    sqlx::query(
+        "INSERT INTO players (name, wins) VALUES ($1, 1)
+         ON CONFLICT (name) DO UPDATE SET wins = players.wins + 1",
+    )
+    .bind(name)
+    .execute(&self.pool)
+    .await?;
+    Ok(())
+}
+```
+
+`INSERT … ON CONFLICT (name) DO UPDATE` tries to insert the player, and if a row with that name
+already exists, it updates that row instead. `players.wins` is the value already in the table. A
+single statement is checked and applied by the database in one step, and the database sorts out who
+goes first. The transaction is gone again: one statement doesn't need one.
+
+```text
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.01s
+```
+
+The test passes, over and over. So when *do* you need a transaction? When several changes belong
+together, say recording a whole tournament with its results, and nobody may ever see half of them.
+Then `pool.begin()`, `&mut *tx` and `commit` are what you reach for. They don't turn "read, then
+write" into something safe, though. Let the database make the decision, in one statement or with a
+constraint.
+
+### Write the test first
+
+Player names come from people typing into a browser or a terminal. Let's give the store some
+awkward ones:
 
 ```rust
 #[tokio::test]
 #[ignore = "needs Docker"]
-async fn only_one_of_two_members_gets_the_last_copy() {
+async fn stores_names_exactly_as_they_are_written() {
     // given
     let db = TestDb::start().await;
-    let repository = BookRepository::new(db.pool.clone());
-    let book = repository
-        .insert(&new_book("Dune", "Frank Herbert", 1))
-        .await
-        .unwrap();
+    let store = PostgresPlayerStore::new(db.pool.clone()).await.unwrap();
+    let names = ["O'Brien", "Robert'); DROP TABLE players;--"];
 
     // when
-    let (alice, bob) = tokio::join!(
-        repository.lend(book.id, "alice"),
-        repository.lend(book.id, "bob"),
-    );
+    for name in names {
+        store.record_win(name).await.unwrap();
+    }
 
     // then
-    assert!(
-        alice.is_ok() != bob.is_ok(),
-        "expected exactly one loan, got {alice:?} and {bob:?}"
-    );
-    assert_eq!(copies_available(&repository, book.id).await, 0);
+    for name in names {
+        assert_eq!(
+            store.get_player_score(name).await.unwrap(),
+            Some(1),
+            "wins of {name}"
+        );
+    }
 }
 ```
 
-[`tokio::join!`](https://docs.rs/tokio/latest/tokio/macro.join.html) runs both futures at the same
-time and waits for both, and each loan gets its own connection and its own transaction from the
-pool. The `!=` between the two booleans means "exactly one of them".
+It passes straight away. To see why, let's write `record_win` the way many people first try, by
+putting the name straight into the SQL:
 
-The test passes straight away. Whichever `UPDATE` comes second finds zero copies, breaks the
-`CHECK`, and its transaction rolls back, including its loan. To see that the test can fail, take the
-`CHECK` out of `schema.sql` for a moment:
-
-```text
-thread 'books::tests::only_one_of_two_members_gets_the_last_copy' (29166332) panicked at src/books.rs:433:9:
-expected exactly one loan, got Ok(Loan { id: 1, book_id: 1, member: "alice" }) and Ok(Loan { id: 2, book_id: 1, member: "bob" })
+```rust
+let sql = format!(
+    "INSERT INTO players (name, wins) VALUES ('{name}', 1)
+     ON CONFLICT (name) DO UPDATE SET wins = players.wins + 1"
+);
+sqlx::query(&sql).execute(&self.pool).await?;
 ```
 
-Put it back. This is the payoff of putting rules into the database. A check in Rust code
-(`if copies > 0 { … }`) would read the number, and then act on it while another request might be
-changing it. The database checks and changes the row in one step, while other transactions wait
-their turn.
+```text
+error[E0277]: dynamic SQL strings should be audited for possible injections
+   --> src/postgres_store.rs:29:21
+    |
+ 29 |         sqlx::query(&sql).execute(&self.pool).await?;
+    |         ----------- ^^^^ dynamic SQL string
+    |         |
+    |         required by a bound introduced by this call
+    |
+    = help: the trait `SqlSafeStr` is not implemented for `&std::string::String`
+    = note: prefer literal SQL strings with bind parameters or `QueryBuilder` to add dynamic data to a query.
+            
+            To bypass this error, manually audit for potential injection vulnerabilities and wrap with `AssertSqlSafe()`.
+            For details, see the docs for `SqlSafeStr`.
+            
+    = note: this trait is only implemented for `&'static str`, not all `&str` like the compiler error may suggest
+```
 
-The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v5).
+sqlx won't take it. Since version 0.9, `query`, `query_as` and friends only accept SQL that
+implements [`SqlSafeStr`](https://docs.rs/sqlx/latest/sqlx/trait.SqlSafeStr.html), and the only
+string type that does is `&'static str`: text written into the program, like all our queries so far
+and the `include_str!` schema. A `String` built at runtime could contain anything. The compiler also
+suggests writing `&*sql`, but as the last note says, that would only give us a `&str` that isn't
+`'static`, and it fails the same way.
 
-## Where the repository fits
+You can overrule the check by wrapping the string in `sqlx::AssertSqlSafe`, which means "I've
+checked this, trust me". Let's do it, to see what sqlx protects us from:
 
-Look at what the repository does: it turns method calls into SQL and rows into structs, and it lets
-the database enforce rules that are about the *data* itself: unique titles, no negative copies, no
-half-done loans. It doesn't know anything about how the library is run. That's on purpose. The
-repository is the lowest layer of an application, and rules about *behaviour* belong in a layer
-above it.
+```rust
+sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&self.pool).await?;
+```
 
-Here's such a rule: **a member may borrow at most three books at a time**. We'll put it into a small
-service, the `Librarian`, and test it without a database at all.
+```text
+thread 'stores_names_exactly_as_they_are_written' (31046231) panicked at tests/postgres_store.rs:83:38:
+called `Result::unwrap()` on an `Err` value: Database(Database(PgDatabaseError { severity: Error, code: "42601", message: "syntax error at or near \"Brien\"", detail: None, hint: None, position: Some(Original(45)), where: None, schema: None, table: None, column: None, data_type: None, constraint: None, file: Some("scan.l"), line: Some(1236), routine: Some("scanner_yyerror") }))
+```
+
+In SQL a single quote ends a string, so `VALUES ('O'Brien', 1)` reads as the string `'O'` followed by
+the word `Brien`, which makes no sense to PostgreSQL. Mr O'Brien can't win a game.
+
+Robert's name was written to do damage. With `format!`, the first line of our SQL becomes
+`… VALUES ('Robert'); DROP TABLE players;--', 1)`: his quote and bracket close our `VALUES`, then
+comes a statement of his own, and `--` turns the rest of the line into a comment. We were lucky. The
+line break before `ON CONFLICT` left a broken statement behind, and PostgreSQL refused it with a
+`syntax error at or near "ON"`.
+
+Don't count on luck. An attack doesn't need a second statement. Record a win for a player called
+`Cheater', 1000) --` with the `format!` version: the comment swallows the rest of the first line,
+the `ON CONFLICT` line still fits, and afterwards `get_player_score("Cheater")` returns
+`Some(1000)`. That's **SQL injection**: text from a user becomes part of the SQL and changes what it
+does. It's one of the oldest and most common security holes there is.
+
+Escaping quotes by hand is a game you'll eventually lose. The fix is the one we had all along, so
+take `format!` and `AssertSqlSafe` out again and bind the value. sqlx sends the SQL with its `$1` to
+PostgreSQL in one message, and PostgreSQL parses it before it has seen any value. The values follow
+separately, as plain data. By then there's nothing left to parse, so no value can change the shape
+of the query, however many quotes it contains. If you ever need to build SQL at runtime, say a
+`WHERE` with a varying number of filters, use sqlx's
+[`QueryBuilder`](https://docs.rs/sqlx/latest/sqlx/struct.QueryBuilder.html), which adds the values
+as bind parameters as it goes.
+
+The code so far is in [v3](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v3).
+
+## The league
+
+The last method of the trait lists every player, most wins first.
 
 ### Write the test first
 
 ```rust
 #[tokio::test]
-async fn a_member_cannot_borrow_more_than_three_books() {
+#[ignore = "needs Docker"]
+async fn the_league_lists_players_with_the_most_wins_first() {
     // given
-    let library = InMemoryLibrary::default();
-    let mut books = Vec::new();
-    for title in ["Dune", "Emma", "Ulysses", "Beloved"] {
-        books.push(library.insert(&new_book(title)).await.unwrap());
-    }
-    let librarian = Librarian::new(library);
-    for book in &books[..3] {
-        librarian.lend(book.id, "alice").await.unwrap();
-    }
+    let db = TestDb::start().await;
+    let store = PostgresPlayerStore::new(db.pool.clone()).await.unwrap();
+    record_wins(&store, "Cleo", 1).await;
+    record_wins(&store, "Chris", 3).await;
+    record_wins(&store, "Tiest", 2).await;
 
     // when
-    let result = librarian.lend(books[3].id, "alice").await;
+    let league = store.get_league().await.unwrap();
 
     // then
-    assert!(
-        matches!(result, Err(LendingError::LimitReached)),
-        "expected LimitReached, got {result:?}"
-    );
-}
-```
-
-There's no `#[ignore]`, because this test won't need Docker. The librarian works with an
-`InMemoryLibrary`, a fake like the ones in [Working without mocks](working-without-mocks.md). In
-this file, `new_book(title)` is a helper that gives a book ten copies, so that copies never get in
-the way. Two more tests check that a member can borrow a book at all, and that the limit is per
-member.
-
-To make the librarian work with both the fake and the real repository, we describe what it needs in
-a trait, in `src/library.rs`:
-
-```rust
-//! What the librarian needs from the place where books and loans are kept.
-
-use crate::books::{Book, Loan, NewBook};
-use crate::error::RepositoryError;
-
-/// Somewhere to keep books and loans.
-///
-/// `BookRepository` keeps them in PostgreSQL. Tests use a fake that keeps them
-/// in memory. The contract in `contract.rs` checks that both behave the same.
-pub trait Library {
-    /// Stores `new_book` and returns it with its id.
-    fn insert(
-        &self,
-        new_book: &NewBook,
-    ) -> impl Future<Output = Result<Book, RepositoryError>> + Send;
-
-    /// Lends a copy of the book to `member`.
-    /// Fails with `NoCopiesLeft`, and records nothing, when every copy is lent out.
-    fn lend(
-        &self,
-        book_id: i64,
-        member: &str,
-    ) -> impl Future<Output = Result<Loan, RepositoryError>> + Send;
-
-    /// The loans of `member`, oldest first.
-    fn loans_of(
-        &self,
-        member: &str,
-    ) -> impl Future<Output = Result<Vec<Loan>, RepositoryError>> + Send;
-}
-```
-
-The methods are async, written the way you saw in
-[Scaling acceptance tests](scaling-acceptance-tests.md): a plain `fn` that returns
-`impl Future<…> + Send`. That promises callers that the futures can move between threads, which a
-web server will need. Implementations can still use `async fn`.
-
-The librarian only needs `lend` and `loans_of`. `insert` is in the trait so that tests, and the
-contract below, can put books into any library.
-
-`BookRepository` already has these three methods. They move out of its own `impl` block into an
-`impl Library for BookRepository` block, without the `pub`, since a trait's methods are as public as
-the trait. Nothing else changes, and the other methods stay where they are. The tests in `books.rs`
-keep working because `use super::*` brings the `Library` trait into scope, and a trait's methods can
-only be called where the trait is in scope.
-
-The fake keeps books and loans in two `Vec`s:
-
-```rust
-/// Keeps books and loans in `Vec`s. The contract checks that it behaves like
-/// `BookRepository`.
-#[derive(Default)]
-pub struct InMemoryLibrary {
-    state: Mutex<State>,
+    let want = League(vec![
+        Player::new("Chris", 3),
+        Player::new("Tiest", 2),
+        Player::new("Cleo", 1),
+    ]);
+    assert_eq!(league, want);
 }
 
-#[derive(Default)]
-struct State {
-    books: Vec<Book>,
-    loans: Vec<Loan>,
-}
-
-impl InMemoryLibrary {
-    fn state(&self) -> MutexGuard<'_, State> {
-        self.state
-            .lock()
-            .expect("another test panicked while holding the lock")
+/// Records `wins` wins for `name`, one after the other.
+async fn record_wins(store: &PostgresPlayerStore, name: &str, wins: u32) {
+    for _ in 0..wins {
+        store.record_win(name).await.unwrap();
     }
 }
 ```
 
-`insert` pushes a `Book` with the next id, and `loans_of` filters the loans by member. `lend`
-does what the repository does, in Rust:
-
-```rust
-async fn lend(&self, book_id: i64, member: &str) -> Result<Loan, RepositoryError> {
-    let mut state = self.state();
-    let book = state
-        .books
-        .iter_mut()
-        .find(|book| book.id == book_id)
-        .ok_or(RepositoryError::NotFound)?;
-    if book.copies_available == 0 {
-        return Err(RepositoryError::NoCopiesLeft);
-    }
-    book.copies_available -= 1;
-
-    let loan = Loan {
-        id: state.loans.len() as i64 + 1,
-        book_id,
-        member: member.to_string(),
-    };
-    state.loans.push(loan.clone());
-    Ok(loan)
-}
-```
-
-The trait's methods take `&self`, like the repository's, so the fake keeps its state behind a
-[`Mutex`](https://doc.rust-lang.org/std/sync/struct.Mutex.html), and `self.state()` locks it.
-`expect` is fine here, because the fake is test code: it lives in `src/in_memory.rs`, declared with
-`#[cfg(test)]`. A `std::sync::Mutex` works in async code as long as you never hold the lock across
-an `.await`, and the fake never awaits anything.
-
-The first version of the librarian passes every request straight on, so we can watch the test fail:
+### Try to run the test
 
 ```text
-thread 'librarian::tests::a_member_cannot_borrow_more_than_three_books' (29148002) panicked at src/librarian.rs:100:9:
-expected LimitReached, got Ok(Loan { id: 4, book_id: 4, member: "alice" })
+error[E0599]: no method named `get_league` found for struct `PostgresPlayerStore` in the current scope
+   --> tests/postgres_store.rs:106:24
+    |
+106 |     let league = store.get_league().await.unwrap();
+    |                        ^^^^^^^^^^ method not found in `PostgresPlayerStore`
 ```
+
+### Make it compile, then watch it fail
+
+`fetch_all` returns every row, as a `Vec` of
+[`PgRow`](https://docs.rs/sqlx/latest/sqlx/postgres/struct.PgRow.html). `try_get`, a method of the
+[`Row`](https://docs.rs/sqlx/latest/sqlx/trait.Row.html) trait, reads a column by name and decodes
+it, checking the type the way `query_scalar` did:
+
+```rust
+use sqlx::{PgPool, Row};
+
+use crate::{League, Player, StoreError};
+```
+
+```rust
+/// Every player, with the most wins first.
+pub async fn get_league(&self) -> Result<League, StoreError> {
+    let rows = sqlx::query("SELECT name, wins FROM players")
+        .fetch_all(&self.pool)
+        .await?;
+
+    let mut players = Vec::new();
+    for row in rows {
+        let name: String = row.try_get("name")?;
+        let wins: i32 = row.try_get("wins")?;
+        let wins = wins_from_column(&name, wins)?;
+        players.push(Player { name, wins });
+    }
+    Ok(League(players))
+}
+```
+
+The doc comment promises an order, but the SQL doesn't ask for one:
+
+```text
+thread 'the_league_lists_players_with_the_most_wins_first' (31052799) panicked at tests/postgres_store.rs:114:5:
+assertion `left == right` failed
+  left: League([Player { name: "Cleo", wins: 1 }, Player { name: "Chris", wins: 3 }, Player { name: "Tiest", wins: 2 }])
+ right: League([Player { name: "Chris", wins: 3 }, Player { name: "Tiest", wins: 2 }, Player { name: "Cleo", wins: 1 }])
+```
+
+Without `ORDER BY`, SQL makes no promise about the order of rows. We got them in the order they were
+first inserted, which is what usually happens with a small, fresh table. A bigger table, an index or
+a new version of PostgreSQL can change that.
 
 ### Write enough code to make it pass
 
 ```rust
-/// How many books a member may have at the same time.
-pub const MAX_LOANS: usize = 3;
-
-/// Lends books to members, at most `MAX_LOANS` to each.
-pub struct Librarian<L> {
-    library: L,
-}
-
-impl<L: Library> Librarian<L> {
-    pub fn new(library: L) -> Librarian<L> {
-        Librarian { library }
-    }
-
-    /// Lends the book to `member`, unless they already have `MAX_LOANS` books.
-    pub async fn lend(&self, book_id: i64, member: &str) -> Result<Loan, LendingError> {
-        let loans = self.library.loans_of(member).await?;
-        if loans.len() >= MAX_LOANS {
-            return Err(LendingError::LimitReached);
-        }
-        Ok(self.library.lend(book_id, member).await?)
-    }
-}
+sqlx::query("SELECT name, wins FROM players ORDER BY wins DESC")
 ```
 
-`LendingError` has two variants: `LimitReached`, and `Library(RepositoryError)` for whatever the
-library reports, with a `From<RepositoryError>` so `?` can convert. Like `RepositoryError`, it
-implements `Display` and `Error`. All three librarian tests pass.
-
-`Librarian` is generic over its library, so in production it's a `Librarian<BookRepository>` and
-in tests a `Librarian<InMemoryLibrary>`. A program would create one `PgPool` when it starts, from a
-URL in its configuration, wrap it in a `BookRepository`, and hand that to the `Librarian`.
-
-### Keeping the fake honest
-
-The librarian's tests are only as good as the fake. If the fake lent out copies it didn't have, they
-would happily pass while production behaved differently. So, as in
-[Working without mocks](working-without-mocks.md), we write down what every `Library` must do as a
-contract, and run it against both implementations. It goes into `src/contract.rs`, compiled only
-for tests:
-
-```rust
-//! The contract: what every `Library` must do.
-//!
-//! All checks share one library, because starting a fresh database for each
-//! check would be slow. So each check uses its own books and members.
-//!
-//! This is test code: it panics when a library breaks a promise.
-
-use crate::books::NewBook;
-use crate::error::RepositoryError;
-use crate::library::Library;
-
-/// Checks that `library` behaves like a library should.
-pub async fn library_contract(library: &impl Library) {
-    lists_the_loans_of_a_member(library).await;
-    refuses_to_lend_a_book_without_copies(library).await;
-}
-
-async fn lists_the_loans_of_a_member(library: &impl Library) {
-    let book = library.insert(&new_book("Middlemarch", 2)).await.unwrap();
-
-    let alices_loan = library.lend(book.id, "alice").await.unwrap();
-    library.lend(book.id, "bob").await.unwrap();
-
-    let loans = library.loans_of("alice").await.unwrap();
-    assert_eq!(
-        loans,
-        [alices_loan],
-        "a member's loans are listed, and only theirs"
-    );
-}
-
-async fn refuses_to_lend_a_book_without_copies(library: &impl Library) {
-    let book = library.insert(&new_book("Persuasion", 1)).await.unwrap();
-    library.lend(book.id, "carol").await.unwrap();
-
-    let result = library.lend(book.id, "dave").await;
-
-    assert!(
-        matches!(result, Err(RepositoryError::NoCopiesLeft)),
-        "lending a book without copies fails with NoCopiesLeft, got {result:?}"
-    );
-    let loans = library.loans_of("dave").await.unwrap();
-    assert_eq!(loans, [], "a refused loan leaves nothing behind");
-}
-```
-
-The pantry contract in the previous chapter took a factory and gave every check a fresh pantry.
-Here, a fresh library would mean a fresh container for every check. Instead, the contract takes one
-library, and each check uses its own titles and members, so the checks can't see each other's data.
-That's the "own clean space" idea the previous chapter mentioned for databases.
-
-Each implementation gets a one-line test. The fake's runs on every `cargo test`:
-
-```rust
-#[tokio::test]
-async fn in_memory_library_honours_the_library_contract() {
-    library_contract(&InMemoryLibrary::default()).await;
-}
-```
-
-and the repository's needs Docker:
+`DESC` sorts from high to low. The test passes. What about players with as many wins as each other?
 
 ```rust
 #[tokio::test]
 #[ignore = "needs Docker"]
-async fn book_repository_honours_the_library_contract() {
+async fn players_with_as_many_wins_are_listed_by_name() {
+    // given
     let db = TestDb::start().await;
-    library_contract(&BookRepository::new(db.pool.clone())).await;
+    let store = PostgresPlayerStore::new(db.pool.clone()).await.unwrap();
+    for name in ["Tiest", "Cleo", "Chris"] {
+        store.record_win(name).await.unwrap();
+    }
+
+    // when
+    let league = store.get_league().await.unwrap();
+
+    // then
+    let want = League(vec![
+        Player::new("Chris", 1),
+        Player::new("Cleo", 1),
+        Player::new("Tiest", 1),
+    ]);
+    assert_eq!(league, want);
 }
 ```
 
-Both pass. A test that has never failed hasn't proven anything, so take the copies check out of
-the fake's `lend` and run the tests:
-
 ```text
-thread 'in_memory::tests::in_memory_library_honours_the_library_contract' (29151987) panicked at src/contract.rs:38:5:
-lending a book without copies fails with NoCopiesLeft, got Ok(Loan { id: 4, book_id: 2, member: "dave" })
+thread 'players_with_as_many_wins_are_listed_by_name' (31053553) panicked at tests/postgres_store.rs:136:5:
+assertion `left == right` failed
+  left: League([Player { name: "Tiest", wins: 1 }, Player { name: "Cleo", wins: 1 }, Player { name: "Chris", wins: 1 }])
+ right: League([Player { name: "Chris", wins: 1 }, Player { name: "Cleo", wins: 1 }, Player { name: "Tiest", wins: 1 }])
 ```
 
-The contract catches the lie. Put the check back.
+Rows that are equal by `ORDER BY` can come back in any order, and a league table that reshuffles
+itself on every page load looks broken. A second sort key settles ties:
 
-Notice what the contract *doesn't* promise. Lend a book that doesn't exist, and the fake says
-`NotFound`, while PostgreSQL rejects the loan with a foreign key violation (`loans_book_id_fkey`)
-that ends up as `RepositoryError::Database`. The fake doesn't refuse duplicate titles either.
-Nothing depends on those cases yet. When something does, the promise goes into the contract first,
-and the contract shows you which implementation has to change.
-
-Now compare the two ways of running the tests. Without Docker:
-
-```text
-test librarian::tests::a_member_cannot_borrow_more_than_three_books ... ok
-test librarian::tests::the_limit_is_per_member ... ok
-test librarian::tests::lends_a_book_to_a_member ... ok
-test in_memory::tests::in_memory_library_honours_the_library_contract ... ok
-
-test result: ok. 4 passed; 0 failed; 15 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```rust
+sqlx::query("SELECT name, wins FROM players ORDER BY wins DESC, name")
 ```
 
-and with `--include-ignored`:
+Both tests pass.
 
-```text
-test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.52s
+### Refactor
+
+Copying columns into fields by hand is a chore we'd repeat for every query that returns players.
+sqlx can write that code for us:
+[`#[derive(sqlx::FromRow)]`](https://docs.rs/sqlx/latest/sqlx/derive.FromRow.html) reads one column
+per field, by the field's name, and [`sqlx::query_as`](https://docs.rs/sqlx/latest/sqlx/fn.query_as.html)
+works like `query` but turns every row into such a type.
+
+Why not derive it on `Player` directly? Because `Player` belongs to our domain. It's what the server
+sends as JSON and what the game works with, and its wins are a `u32`, which sqlx can't decode. So
+the database gets a struct of its own, which says exactly what a row looks like and stays private
+to the module:
+
+```rust
+/// A row of the `players` table, exactly as the database sends it.
+#[derive(sqlx::FromRow)]
+struct PlayerRow {
+    name: String,
+    wins: i32,
+}
+
+impl PlayerRow {
+    /// Turns the row into a player of our league.
+    fn into_player(self) -> Result<Player, StoreError> {
+        let wins = wins_from_column(&self.name, self.wins)?;
+        Ok(Player {
+            name: self.name,
+            wins,
+        })
+    }
+}
 ```
 
-The business rule is tested in no time at all. Only the repository, the one piece whose whole job is
-talking to PostgreSQL, pays for a real database.
+```rust
+/// Every player, with the most wins first. Players with as many wins are
+/// sorted by name.
+pub async fn get_league(&self) -> Result<League, StoreError> {
+    let rows: Vec<PlayerRow> =
+        sqlx::query_as("SELECT name, wins FROM players ORDER BY wins DESC, name")
+            .fetch_all(&self.pool)
+            .await?;
 
-One honest caveat about the rule itself. The librarian *reads* the number of loans and then *acts*
-on it. If Alice sends two requests at the same moment while she has two books, both could see two
-loans and both could succeed. Remember the last copy of Dune, where the database's `CHECK` made a
-race like this harmless? If the limit really mattered, you would enforce it the same way, for
-example by counting her loans inside the lending transaction while holding a lock on her row in a
-`members` table. Every rule has to live somewhere, and the database is the only place that sees
-every request.
+    let players = rows
+        .into_iter()
+        .map(PlayerRow::into_player)
+        .collect::<Result<Vec<Player>, StoreError>>()?;
+    Ok(League(players))
+}
+```
+
+Collecting an iterator of `Result`s into a `Result<Vec<_>, _>` stops at the first error and returns
+it. If every row converts, you get them all in a `Vec`. The `Row` import can go, and `into_player`
+gets a unit test of its own, `turns_a_row_into_a_player`, next to the ones for `wins_from_column`.
+
+The derive doesn't change *when* things are checked. Names and types are still matched when the
+rows arrive. Leave `wins` out of the `SELECT`, and the league test fails with
+`Database(ColumnNotFound("wins"))`. That's also a reason to name the columns rather than write
+`SELECT *`: the query says exactly what the struct needs, and a column added to the table later
+changes nothing.
+
+All tests pass. The code so far is in [v4](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v4).
+
+## Plugging it in
+
+`PostgresPlayerStore` can do everything a `PlayerStore` does, but it can't *be* one. Its methods are
+async and return `Result`s, and the trait's methods are neither. A database call takes time and can
+fail, and the file store can fail too: today it prints save errors with `eprintln!` and carries on.
+So it's the trait that has to change.
+
+### The trait becomes async
+
+```rust
+pub trait PlayerStore: Send + Sync + 'static {
+    fn get_player_score(
+        &self,
+        name: &str,
+    ) -> impl Future<Output = Result<Option<u32>, StoreError>> + Send;
+    fn record_win(&self, name: &str) -> impl Future<Output = Result<(), StoreError>> + Send;
+    fn get_league(&self) -> impl Future<Output = Result<League, StoreError>> + Send;
+}
+```
+
+This is the shape you saw in the [Context](context.md) chapter. Each method is a plain `fn` that
+returns `impl Future<…> + Send`, rather than an `async fn`, so that the trait can promise that the
+futures may move between threads, which axum needs. Implementations can still be written with
+`async fn`. The new `'static` says that a store can't borrow anything short-lived. The server keeps
+its store for as long as it runs, and saying it once on the trait saves repeating it on every
+generic function that takes a store.
+
+Compiling gives 17 errors of two kinds. The implementations don't match any more:
+
+```text
+error[E0277]: `std::option::Option<u32>` is not a future
+  --> src/file_system_store.rs:75:47
+   |
+75 |     fn get_player_score(&self, name: &str) -> Option<u32> {
+   |                                               ^^^^^^^^^^^ `std::option::Option<u32>` is not a future
+```
+
+And every `dyn PlayerStore` is now an error:
+
+```text
+error[E0038]: the trait `PlayerStore` is not dyn compatible
+  --> src/texas_holdem.rs:17:16
+   |
+17 |     store: Arc<dyn PlayerStore>,
+   |                ^^^^^^^^^^^^^^^ `PlayerStore` is not dyn compatible
+   |
+note: for a trait to be dyn compatible it needs to allow building a vtable
+      for more information, visit <https://doc.rust-lang.org/reference/items/traits.html#dyn-compatibility>
+  --> src/lib.rs:37:10
+   |
+33 | pub trait PlayerStore: Send + Sync + 'static {
+   |           ----------- this trait is not dyn compatible...
+...
+37 |     ) -> impl Future<Output = Result<Option<u32>, StoreError>> + Send;
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ...because method `get_player_score` references an `impl Trait` type in its return type
+...
+   = help: the following types implement `PlayerStore`:
+             file_system_store::FileSystemPlayerStore
+             testing::StubPlayerStore
+           consider defining an enum where each variant holds one of these types,
+           implementing `PlayerStore` for this new enum and using it instead
+```
+
+### Why `dyn` stops working
+
+An `Arc<dyn PlayerStore>` doesn't know which store it holds. Calls go through a *vtable*, a table of
+function pointers that the compiler builds for each implementation, and every entry needs a
+signature it knows in advance. `impl Future` doesn't name a type. It means "some future type that
+each implementation picks", and every `async fn` produces a future type of its own, with its own
+size. There's no single signature to put in the table, so the trait can't be used behind `dyn`.
+
+There are three ways out:
+
+- **Generics.** Instead of `Arc<dyn PlayerStore>`, code takes an `Arc<S>` where `S: PlayerStore`.
+  The compiler then builds a copy of the code for each store type it's used with, and knows every
+  future type exactly. You met this in the [Generics](generics.md) chapter.
+- **Boxing the futures.** If every method returned a `Pin<Box<dyn Future<…> + Send + '_>>`, there
+  would be one signature again. The [async-trait](https://docs.rs/async-trait) crate writes that
+  boxing for you, and the [Revisiting HTTP handlers](http-handlers-revisited.md) chapter mentioned
+  it. It costs an allocation per call, and the signatures get noisy if you write them by hand.
+- **An enum** with one variant per store, as the compiler suggests. It works when you know every
+  implementation in advance, but our test doubles live in the `testing` module, and anyone using the
+  crate may write their own.
+
+Each of our programs picks one store when it starts and keeps it, so we never need to swap stores
+at runtime. Generics cost nothing at runtime, need no extra crate, and the compiler checks
+everything. That's our choice. The price is a few type parameters, and that's what the rest of this
+section is about.
+
+### Working through the list
+
+**The stores.** The file store's methods become `async fn`s that return `Ok(…)`. Its `record_win`
+now passes save errors on, so `StoreError` gets a variant for them, with its own line in `Display`,
+`source` returning the inner error, and a `From<io::Error>` for `?`:
+
+```rust
+/// The league could not be saved to its file.
+File(io::Error),
+```
+
+```rust
+async fn record_win(&self, name: &str) -> Result<(), StoreError> {
+    let mut state = self.lock_state();
+
+    match state.league.find_mut(name) {
+        Some(player) => player.wins += 1,
+        None => state.league.0.push(Player::new(name, 1)),
+    }
+
+    state.save()?;
+    Ok(())
+}
+```
+
+The `eprintln!` is gone, and the callers decide what a failed save means. A test pins this down. A
+file that's opened read-only can be read but not written, which makes saving fail:
+
+```rust
+#[tokio::test]
+async fn reports_an_error_when_the_league_cannot_be_saved() {
+    // given
+    let file = NamedTempFile::new().unwrap();
+    fs::write(file.path(), "[]").unwrap();
+    let read_only = File::open(file.path()).unwrap();
+    let store = FileSystemPlayerStore::new(read_only).unwrap();
+
+    // when
+    let result = store.record_win("Chris").await;
+
+    // then
+    assert!(
+        matches!(result, Err(StoreError::File(_))),
+        "got {result:?}"
+    );
+}
+```
+
+The `std::sync::Mutex` in the file store is fine in an `async fn` as long as no lock is held across
+an `.await`, and these methods don't await anything. `StubPlayerStore` changes the same way.
+
+**`TexasHoldem`** becomes generic over its store:
+
+```rust
+pub struct TexasHoldem<S> {
+    alerter: Arc<dyn BlindAlerter>,
+    store: Arc<S>,
+}
+
+impl<S: PlayerStore> TexasHoldem<S> {
+    pub fn new(alerter: Arc<dyn BlindAlerter>, store: Arc<S>) -> Self {
+        TexasHoldem { alerter, store }
+    }
+}
+```
+
+`BlindAlerter` is still a plain, synchronous trait, so it stays behind `dyn`. The two styles mix
+without trouble.
+
+**The server** gets the same treatment. Its state and every handler take a type parameter for the
+store, `player_server<S: PlayerStore>(store: Arc<S>, …)`, and the routes name the version of each
+handler they want, as in `get(league::<S>)`. The state used to be `#[derive(Clone)]`, and that's
+where the compiler stops us:
+
+```text
+error[E0277]: the trait bound `S: Clone` is not satisfied
+   --> src/server.rs:25:5
+    |
+ 25 |     Router::new()
+    |     ^^^^^^^^^^^^^ the trait `Clone` is not implemented for `S`
+    |
+note: required for `ServerState<S>` to implement `Clone`
+   --> src/server.rs:18:8
+    |
+ 17 | #[derive(Clone)]
+    |          ----- in this derive macro expansion
+ 18 | struct ServerState<S> {
+    |        ^^^^^^^^^^^ - type parameter would need to implement `Clone`
+    = help: consider manually implementing `Clone` to avoid undesired bounds caused by "imperfect derives"
+```
+
+axum clones the state for every request. Our state holds an `Arc<S>`, and cloning an `Arc` never
+needs `S: Clone`. But `#[derive(Clone)]` doesn't look at the fields. It simply requires every type
+parameter to be `Clone`, and our stores aren't. (Before this, axum reported the same problem as an
+unreadable "`Handler<_, _>` is not satisfied" on each route. When you see that one, check the
+state.) As the help says, we write `Clone` by hand:
+
+```rust
+/// axum clones the state for every request. Cloning an `Arc` only counts one
+/// more user, so this works for any `S` and `G`, cloneable or not.
+impl<S, G> Clone for ServerState<S, G> {
+    fn clone(&self) -> Self {
+        ServerState {
+            store: Arc::clone(&self.store),
+            game: Arc::clone(&self.game),
+        }
+    }
+}
+```
+
+(That's already the final version with a `G` in it. You'll see where it comes from in a moment.)
+
+The handlers have to decide what a store error means for the client. It's our fault, not theirs,
+so it's a `500 Internal Server Error`. The details go to the server's log, for whoever runs it:
+
+```rust
+async fn league<S: PlayerStore, G: Game>(
+    State(state): State<ServerState<S, G>>,
+) -> Result<Json<League>, StatusCode> {
+    let league = state.store.get_league().await.map_err(internal_error)?;
+    Ok(Json(league))
+}
+
+/// Tells the client that the problem is on our side, and logs what went
+/// wrong for whoever runs the server.
+fn internal_error(err: StoreError) -> StatusCode {
+    log_error(&err);
+    StatusCode::INTERNAL_SERVER_ERROR
+}
+
+/// Prints `err` and everything that caused it to standard error.
+fn log_error(err: &StoreError) {
+    eprintln!("the player store failed: {err}");
+    let mut source = err.source();
+    while let Some(cause) = source {
+        eprintln!("  caused by: {cause}");
+        source = cause.source();
+    }
+}
+```
+
+`show_score` and `process_win` match on the result the same way: `Ok(None)` is still a 404, and
+`Err(err)` becomes `internal_error(err)`. `log_error` walks down the chain of `source`s, as in the
+[Error types](error-types.md) chapter, so the log shows our message *and* what sqlx said.
+
+**The game.** With the store and the server fixed, the library compiles, with one warning:
+
+```text
+warning: unused implementer of `Future` that must be used
+  --> src/texas_holdem.rs:41:9
+   |
+41 |         self.store.record_win(winner);
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: futures do nothing unless you `.await` or poll them
+```
+
+Take that warning seriously. Calling an async function only *creates* a future, and a future that's
+never awaited never runs. This line would record nothing. Adding `.await` isn't allowed in a plain
+`fn`, though:
+
+```text
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+  --> src/texas_holdem.rs:41:39
+   |
+41 |         self.store.record_win(winner).await;
+   |                                       ^^^^^ only allowed inside `async` functions and blocks
+```
+
+So `Game::finish` becomes async as well, and it passes the store's error on:
+
+```rust
+pub trait Game: Send + Sync + 'static {
+    /// Starts the game. Blind alerts are sent to `alerts_to` as they come up.
+    fn start(&self, number_of_players: u32, alerts_to: UnboundedSender<String>);
+    /// Finishes the game and records the winner.
+    fn finish(&self, winner: &str) -> impl Future<Output = Result<(), StoreError>> + Send;
+}
+```
+
+```rust
+async fn finish(&self, winner: &str) -> Result<(), StoreError> {
+    self.store.record_win(winner).await
+}
+```
+
+Async is contagious: whoever awaits must be async too. `Game` is no longer dyn compatible either,
+and the compiler lists 15 places that use `dyn Game`, in the server and in the CLI. They get the
+same medicine. The server's state becomes `ServerState<S, G>` with an `Arc<G>`,
+`player_server<S: PlayerStore, G: Game>` takes an `Arc<G>`, every handler gets the second
+parameter, and `run_game<G: Game>` awaits `finish`. If recording the winner fails, there's no HTTP
+response to turn into a 500, so the error goes to the log:
+
+```rust
+winner = next_text(&mut socket) => {
+    let Some(winner) = winner else {
+        return;
+    };
+    if let Err(err) = game.finish(&winner).await {
+        log_error(&err);
+    }
+    return;
+}
+```
+
+**The CLI** becomes `Cli<R, W, G>` with an `Arc<G>`, and `play_poker` has to be async to await
+`finish`. So far it read from a `std::io::BufRead`, which blocks the thread while it waits for the
+user. That's why the CLI's `main` ran it with `spawn_blocking`. Blocking inside async code holds up
+one of tokio's worker threads, so the input switches to tokio's asynchronous version,
+[`AsyncBufRead`](https://docs.rs/tokio/latest/tokio/io/trait.AsyncBufRead.html), whose
+`read_line` comes from `AsyncBufReadExt`:
+
+```rust
+use tokio::io::{AsyncBufRead, AsyncBufReadExt};
+```
+
+```rust
+impl<R: AsyncBufRead + Unpin, W: Write, G: Game> Cli<R, W, G> {
+    // ...
+
+    pub async fn play_poker(&mut self) -> io::Result<()> {
+        self.tell_user(PLAYER_PROMPT)?;
+
+        let Ok(number_of_players) = self.read_line().await?.trim().parse() else {
+            return self.tell_user(BAD_PLAYER_INPUT_ERR_MSG);
+        };
+        self.game.start(number_of_players, self.alerts_to.clone());
+
+        let winner_input = self.read_line().await?;
+        let Some(winner) = extract_winner(&winner_input) else {
+            return self.tell_user(BAD_WINNER_INPUT_MSG);
+        };
+        self.game.finish(winner).await.map_err(io::Error::other)
+    }
+
+    async fn read_line(&mut self) -> io::Result<String> {
+        let mut line = String::new();
+        self.input.read_line(&mut line).await?;
+        Ok(line)
+    }
+}
+```
+
+`Unpin` is a technical requirement of `read_line`: the reader must be safe to move around between
+polls, and every reader we use is. The output stays a `std::io::Write`. Writing a short line to the
+terminal is quick, and our tests keep collecting it in a `Vec<u8>`. A store error becomes an
+`io::Error` with [`io::Error::other`](https://doc.rust-lang.org/std/io/struct.Error.html#method.other),
+which keeps the original as its source. The CLI's `main` loses its `spawn_blocking`:
+
+```rust
+let stdin = BufReader::new(tokio::io::stdin());
+Cli::new(stdin, io::stdout(), alerts_to, game)
+    .play_poker()
+    .await
+```
+
+**The tests.** The GameSpy's `finish` becomes `async` and returns `Ok(())`. Tests that call async
+methods become `#[tokio::test] async fn` and await them. Forget an `.await`, and the compiler finds
+you comparing a future with a value:
+
+```text
+error[E0369]: binary operation `==` cannot be applied to type `impl futures_util::Future<Output = Result<league::League, error::StoreError>>`
+   --> src/file_system_store.rs:127:9
+    |
+127 |         assert_eq!(got, want);
+    |         ^^^^^^^^^^^^^^^^^^^^^
+    |         |
+    |         impl futures_util::Future<Output = Result<league::League, error::StoreError>>
+    |         league::League
+```
+
+`tokio::io::AsyncBufRead` is implemented for `std::io::Cursor`, so the `user_sends` helper in
+`tests/cli.rs` doesn't change at all. The tests only gain `#[tokio::test]` and an `.await`. The
+server tests don't change either, because the compiler infers `S` and `G` from the `Arc`s they pass
+in. Everything is green again, and both programs still use the JSON file.
+
+### Write the test first
+
+The handlers now have a path we've never tested: a failing store. A test double that fails at
+everything goes into the `testing` module:
+
+```rust
+/// A `PlayerStore` for tests that fails at everything, like a database that
+/// can't be reached.
+pub struct BrokenPlayerStore;
+
+impl PlayerStore for BrokenPlayerStore {
+    async fn get_player_score(&self, _name: &str) -> Result<Option<u32>, StoreError> {
+        Err(database_is_down())
+    }
+
+    // record_win and get_league fail the same way.
+}
+
+/// What sqlx says when no connection to the database came free in time.
+fn database_is_down() -> StoreError {
+    StoreError::Database(sqlx::Error::PoolTimedOut)
+}
+```
+
+And a test for each handler in `src/server.rs`, like this one:
+
+```rust
+#[tokio::test]
+async fn returns_500_when_the_store_fails_to_get_the_league() {
+    let app = player_server(Arc::new(BrokenPlayerStore), dummy_game());
+
+    let response = send(app, new_league_request()).await;
+
+    assert_status(&response, StatusCode::INTERNAL_SERVER_ERROR);
+}
+```
+
+### Try to run the test
+
+All three pass, because we wrote the error handling while fixing compiler errors. A test that has
+never failed hasn't proven anything yet, so let `internal_error` return `StatusCode::OK` for a
+moment:
+
+```text
+the player store failed: the database failed
+  caused by: pool timed out while waiting for an open connection
+thread 'server::tests::returns_500_when_the_store_fails_to_get_the_league' (31089551) panicked at src/server.rs:280:9:
+assertion `left == right` failed: did not get correct status
+  left: 200
+ right: 500
+```
+
+All three fail, and the captured output shows what an operator would see in the log. Put the 500
+back.
+
+### Write enough code to make it pass
+
+Now `PostgresPlayerStore` can implement the trait. Its three methods move from the `impl
+PostgresPlayerStore` block into an `impl PlayerStore for PostgresPlayerStore` block and lose their
+`pub`, because a trait's methods are as public as the trait. Only `new` stays behind. The doc
+comments move onto the trait, where they describe what *every* store promises.
+
+The library compiles, but the database tests don't:
+
+```text
+error[E0599]: no method named `record_win` found for struct `PostgresPlayerStore` in the current scope
+  --> tests/postgres_store.rs:18:11
+   |
+18 |     store.record_win("Pepper").await.unwrap();
+   |           ^^^^^^^^^^ method not found in `PostgresPlayerStore`
+   |
+  ::: src/lib.rs:38:8
+   |
+38 |     fn record_win(&self, name: &str) -> impl Future<Output = Result<(), StoreError>> + Send;
+   |        ---------- the method is available for `PostgresPlayerStore` here
+   |
+   = help: items from traits can only be used if the trait is in scope
+help: trait `PlayerStore` which provides `record_win` is implemented but not in scope; perhaps you want to import it
+   |
+ 3 + use sql_v5::PlayerStore;
+   |
+```
+
+A trait's methods can only be called where the trait is in scope, and the compiler even tells us
+which import is missing. With `use sql_v5::PlayerStore;` everything passes.
+
+### Refactor
+
+We now have two real stores, and nothing makes sure they behave the same. The file store sorts the
+league in Rust, the Postgres store with `ORDER BY`. Each has tests of its own, written at different
+times. As in the [Working without mocks](working-without-mocks.md) chapter, the promises of the
+trait go into a **contract**, one set of checks that runs against every implementation. It lives in
+the public `testing` module, so that the tests in `tests/` can use it too:
+
+```rust
+/// Checks that `store` does what every `PlayerStore` promises.
+///
+/// The checks share one store, because a fresh database for every check
+/// would be slow. So each check uses players of its own. Like the assertions
+/// above, the contract panics when the store breaks a promise.
+pub async fn player_store_contract(store: &impl PlayerStore) {
+    a_player_who_never_won_has_no_score(store).await;
+    counts_every_win_of_a_player(store).await;
+    the_league_lists_the_most_wins_first(store).await;
+}
+
+async fn a_player_who_never_won_has_no_score(store: &impl PlayerStore) {
+    let score = store.get_player_score("Apollo").await;
+
+    assert!(
+        matches!(score, Ok(None)),
+        "a player who never won has no score, got {score:?}"
+    );
+}
+
+// counts_every_win_of_a_player records three wins for "Ruth" and expects Ok(Some(3)).
+
+async fn the_league_lists_the_most_wins_first(store: &impl PlayerStore) {
+    record_wins(store, "Leia", 1).await;
+    record_wins(store, "Han", 3).await;
+    record_wins(store, "Chewie", 2).await;
+
+    let league = store
+        .get_league()
+        .await
+        .unwrap_or_else(|err| panic!("could not get the league: {err}"));
+
+    // Other checks add players too. Only ours matter here.
+    let ours: Vec<Player> = league
+        .0
+        .into_iter()
+        .filter(|player| ["Leia", "Han", "Chewie"].contains(&player.name.as_str()))
+        .collect();
+    let want = vec![
+        Player::new("Han", 3),
+        Player::new("Chewie", 2),
+        Player::new("Leia", 1),
+    ];
+    assert_eq!(ours, want, "the league lists the most wins first");
+}
+```
+
+`record_wins` records a number of wins and panics with a message if one fails. The pantry contract
+in Working without mocks gave every check a fresh pantry. Here that would mean a fresh database per
+check, so the checks share one store, and the league check only looks at its own three players.
+
+Each store gets a one-line test. The file store's runs on every `cargo test`:
+
+```rust
+#[tokio::test]
+async fn honours_the_player_store_contract() {
+    player_store_contract(&store_with("")).await;
+}
+```
+
+and the Postgres store's needs Docker:
+
+```rust
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn honours_the_player_store_contract() {
+    let db = TestDb::start().await;
+    let store = PostgresPlayerStore::new(db.pool.clone()).await.unwrap();
+
+    player_store_contract(&store).await;
+}
+```
+
+Both pass. To see the contract catch something, comment out the line that sorts the file store's
+league:
+
+```text
+thread 'file_system_store::tests::honours_the_player_store_contract' (31092716) panicked at src/testing.rs:254:5:
+assertion `left == right` failed: the league lists the most wins first
+  left: [Player { name: "Leia", wins: 1 }, Player { name: "Han", wins: 3 }, Player { name: "Chewie", wins: 2 }]
+ right: [Player { name: "Han", wins: 3 }, Player { name: "Chewie", wins: 2 }, Player { name: "Leia", wins: 1 }]
+```
+
+The contract now says what our first Postgres tests said, for both stores at once. So
+`tests/postgres_store.rs` keeps only what's specific to PostgreSQL: the contract, the concurrent
+wins, the awkward names and the tie-breaking by name. Each Docker test costs a container start, so
+there's no point in paying twice for the same check. The tie-breaking is a promise only the Postgres
+store makes. The file store keeps players with as many wins in the order it met them. Nothing
+depends on that yet. If something ever does, the promise goes into the contract first, and the
+contract shows which store has to change.
+
+The code so far is in [v5](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v5).
+
+## A fully working app
+
+All the pieces exist. What's left is to put them together the way the programs will: connect to
+a database given by a URL, and run the server on it.
+
+### Write the test first
+
+A new test file, `tests/server_postgres.rs`, wires the server up as the web server's `main` will,
+and talks to it over HTTP with `oneshot`, like the tests in `tests/server_integration.rs` do for the
+file store:
+
+```rust
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn remembers_the_wins_after_a_restart() {
+    // given
+    let db = TestDb::start().await;
+    let first_run = server_on(&db.url).await;
+    send(&first_run, post_win("Pepper")).await;
+    drop(first_run);
+
+    // when
+    let second_run = server_on(&db.url).await;
+    let response = send(&second_run, get_score("Pepper")).await;
+
+    // then
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(body_text(response).await, "1");
+}
+
+/// The server, wired up like the web server program does it, with its
+/// league in the database at `database_url`.
+async fn server_on(database_url: &str) -> Router {
+    let store = Arc::new(PostgresPlayerStore::connect(database_url).await.unwrap());
+    let game = Arc::new(TexasHoldem::new(Arc::new(alert_when_due), store.clone()));
+    player_server(store, game)
+}
+```
+
+This test is the reason we wanted a database in the first place: the league has to outlive the
+program. A second test, `records_wins_and_shows_them_in_the_score_and_the_league`, posts three wins
+and checks the score and the league over HTTP. `send`, `post_win`, `get_score` and `body_text` are
+small helpers like the ones in the other server tests.
+
+### Try to run the test
+
+```text
+error[E0599]: no associated function or constant named `connect` found for struct `PostgresPlayerStore` in the current scope
+  --> tests/server_postgres.rs:64:47
+   |
+64 |     let store = Arc::new(PostgresPlayerStore::connect(database_url).await.unwrap());
+   |                                               ^^^^^^^ associated function or constant not found in `PostgresPlayerStore`
+
+error[E0609]: no field `url` on type `TestDb`
+  --> tests/server_postgres.rs:21:29
+   |
+21 |     let app = server_on(&db.url).await;
+   |                             ^^^ unknown field
+   |
+   = note: available field is: `pool`
+```
+
+### Write enough code to make it pass
+
+`connect` creates the pool and hands it to `new`:
+
+```rust
+/// Connects to the database at `database_url`, for example
+/// `postgres://user:password@localhost:5432/poker`, and creates the table
+/// the store needs, unless it's already there.
+pub async fn connect(database_url: &str) -> Result<Self, StoreError> {
+    let pool = PgPool::connect(database_url).await?;
+    PostgresPlayerStore::new(pool).await
+}
+```
+
+A unit test, `refuses_a_database_url_it_cannot_understand`, checks that
+`connect("not a url")` returns a `StoreError::Database` instead of panicking. sqlx rejects that URL
+before it touches the network, so the test needs no Docker.
+
+`TestDb` gets a `url` field next to its `pool`, and both tests pass. But now there are warnings:
+
+```text
+warning: field `pool` is never read
+  --> tests/common/mod.rs:19:9
+   |
+17 | pub struct TestDb {
+   |            ------ field in this struct
+18 |     pub url: String,
+19 |     pub pool: PgPool,
+   |         ^^^^
+```
+
+and the same for `url` in the other test file. Every file in `tests/` is a crate of its own, with its
+own copy of `mod common`, and the compiler checks each copy separately. `server_postgres.rs` never
+reads `pool`, and `postgres_store.rs` never reads `url`. Rather than silence the warning, let's
+listen to it. A URL is all a test needs, because the stores can connect by themselves now. So
+`TestDb` keeps only the URL and no longer connects at all:
+
+```rust
+/// A PostgreSQL server in a Docker container, and the URL to connect to it.
+///
+/// The container lives as long as this value. When a test ends and drops it,
+/// the container is removed.
+pub struct TestDb {
+    pub url: String,
+    _container: ContainerAsync<GenericImage>,
+}
+```
+
+The tests in `tests/postgres_store.rs` create their stores with
+`PostgresPlayerStore::connect(&db.url)`, the way the programs will. The concurrency test, which
+needs to warm up the pool first, connects a `PgPool` itself and passes it to `new`.
+
+### See it fail on purpose
+
+The new tests passed as soon as they compiled, because every piece had been tested on its own
+before. That's normal for a test that checks the wiring, but let's make sure the restart test can
+fail. A tempting "fix" for messy test data is to start every program with a clean table. Put
+`DROP TABLE IF EXISTS players;` at the top of `schema.sql`:
+
+```text
+test records_wins_and_shows_them_in_the_score_and_the_league ... ok
+test remembers_the_wins_after_a_restart ... FAILED
+thread 'remembers_the_wins_after_a_restart' (31105861) panicked at tests/server_postgres.rs:57:5:
+assertion `left == right` failed
+  left: 404
+ right: 200
+```
+
+Every restart would wipe the league, and only the restart test notices. Take the line out again.
+
+### Wiring up the programs
+
+Both programs read the database's URL from the `DATABASE_URL` environment variable, a common
+convention that sqlx's own tools use too. Here's the web server:
+
+```rust
+use std::error::Error;
+use std::sync::Arc;
+use std::{env, process};
+
+use sql_v6::{PostgresPlayerStore, TexasHoldem, alert_when_due, player_server};
+use tokio::net::TcpListener;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn Error>> {
+    let Ok(database_url) = env::var("DATABASE_URL") else {
+        eprintln!("Please set DATABASE_URL to the PostgreSQL database of the league, like this:");
+        eprintln!("DATABASE_URL=postgres://postgres:secret@localhost:5432/postgres");
+        process::exit(1);
+    };
+
+    let store = Arc::new(PostgresPlayerStore::connect(&database_url).await?);
+    let game = Arc::new(TexasHoldem::new(Arc::new(alert_when_due), store.clone()));
+
+    let listener = TcpListener::bind("127.0.0.1:5000").await?;
+    axum::serve(listener, player_server(store, game)).await?;
+    Ok(())
+}
+```
+
+`main` can fail with a `StoreError` or an `io::Error` now, so it returns `Box<dyn Error>`, which
+`?` converts both into. A missing variable deserves a friendlier message than an error value, so it
+gets one. The command line app starts the same way, with `TexasHoldem::new(Arc::new(alert_when_due),
+store)`, and then runs the `Cli` as before.
+
+### Taking it for a spin
+
+Start a PostgreSQL that stays up between runs:
+
+```sh
+docker run --rm --name poker-db -e POSTGRES_PASSWORD=secret -p 5432:5432 postgres:18-alpine
+```
+
+Forget the URL, and the server tells you what it needs:
+
+```text
+Please set DATABASE_URL to the PostgreSQL database of the league, like this:
+DATABASE_URL=postgres://postgres:secret@localhost:5432/postgres
+```
+
+With the URL, it starts:
+
+```sh
+DATABASE_URL=postgres://postgres:secret@localhost:5432/postgres cargo run --bin sql-v6-webserver
+```
+
+```sh
+curl -X POST http://localhost:5000/players/Pepper
+curl -X POST http://localhost:5000/players/Pepper
+curl -X POST http://localhost:5000/players/Floyd
+curl -i http://localhost:5000/league
+```
+
+```text
+HTTP/1.1 200 OK
+content-type: application/json
+content-length: 54
+date: Fri, 11 Dec 2026 12:18:48 GMT
+
+[{"name":"Pepper","wins":2},{"name":"Floyd","wins":1}]
+```
+
+Now a game in the terminal, with the same `DATABASE_URL`. Here the player's answers come from a
+pipe instead of the keyboard, which is why they don't show up in the output:
+
+```sh
+printf '3\nRuth wins\n' | DATABASE_URL=postgres://postgres:secret@localhost:5432/postgres cargo run --bin sql-v6-cli
+```
+
+```text
+Let's play poker
+Type {Name} wins to record a win
+Please enter the number of players: Blind is now 100
+```
+
+Stop the web server, start it again, and Ruth is in the league next to everyone else:
+
+```text
+[{"name":"Pepper","wins":2},{"name":"Floyd","wins":1},{"name":"Ruth","wins":1}]
+```
+
+You can look at the data with PostgreSQL's own command line client, which is inside the container:
+
+```sh
+docker exec poker-db psql -U postgres -c 'SELECT * FROM players ORDER BY wins DESC, name'
+```
+
+```text
+  name  | wins 
+--------+------
+ Pepper |    2
+ Floyd  |    1
+ Ruth   |    1
+(3 rows)
+```
+
+Finally, stop the database while the server keeps running, and ask for the league again. After a
+while the answer is a `500 Internal Server Error`, and the server's log says why:
+
+```text
+the player store failed: the database failed
+  caused by: pool timed out while waiting for an open connection
+```
+
+"A while" was 30 seconds: that's how long a pool waits for a connection by default. A real service
+would choose a shorter `acquire_timeout` with
+[`PgPoolOptions`](https://docs.rs/sqlx/latest/sqlx/postgres/type.PgPoolOptions.html). Notice that
+the log looks exactly like the one from our `BrokenPlayerStore` test. Our test double told the
+truth.
 
 The code is in [v6](https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/sql/v6).
 
-## Going further
-
-We kept things deliberately low level. Here's what to look at next, and why we left it out.
-
-**One container per test.** Every test in this chapter starts its own PostgreSQL. That's simple and
-keeps the tests completely isolated, and on my machine it costs about a second per test. The tests
-run in parallel, so the 14 database tests of v5 take about 5 seconds in total. When that gets too
-slow, the usual next step is one container for the whole test run, with each test getting its own
-space: its own database (`CREATE DATABASE test_17`), or its own transaction that's rolled back at the
-end of the test. Both take more code than our `TestDb`.
-
-**`#[sqlx::test]`** does the "own database" approach for you. Put
-[`#[sqlx::test]`](https://docs.rs/sqlx/latest/sqlx/attr.test.html) on a test that takes a `PgPool`,
-and sqlx creates a fresh database on the server named by the `DATABASE_URL` environment variable,
-applies your migrations and hands your test a pool. When the test passes, the database is dropped
-again. A failed test's database is kept, so you can look inside. You start that server yourself,
-for example with `docker compose`, instead of from the test.
-
-**Migrations.** Our `schema.sql` with `CREATE TABLE IF NOT EXISTS` can create tables, but it can't
-change them once they exist. Real projects keep a folder of numbered migration files, each one a
-small change, and record in the database which ones have run.
-[`sqlx::migrate!`](https://docs.rs/sqlx/latest/sqlx/macro.migrate.html) embeds such a folder in your
-program, and `sqlx::migrate!().run(&pool)` brings any database up to date.
-
-**Compile-time checked queries.** sqlx's macros
-[`query!`](https://docs.rs/sqlx/latest/sqlx/macro.query.html) and `query_as!` check your SQL while
-your program compiles. They send each query to a real database
-and ask it which parameters and columns it has. A typo in a column name, or an `i64` where the
-column is an `INTEGER`, becomes a compile error instead of a failing test. The price is that
-compiling now needs a running database with the right schema, or metadata saved beforehand with
-`cargo sqlx prepare` and committed to the repository. We skipped them so that this book's code
-compiles anywhere, and because writing the mapping by hand first shows you what the macros do. Once
-that's clear, they're well worth a look.
-
 ## Wrapping up
 
-We built a repository for a small library, one test at a time, against a real PostgreSQL. It
-stores structs, reads them back, changes and deletes them, lends books in transactions and reports
-failures in its own terms. A service with a business rule sits on top of it, tested with a fake
-that a contract keeps honest.
+The poker league now lives in PostgreSQL. The web server, the browser game and the command line app
+all record wins in the same database, the league survives restarts and crashes, and wins that arrive
+together are all counted. The JSON file store is still there, still tested, and a contract makes
+sure both stores keep the same promises.
 
 ### Rust
 
-- `PgPool` is a pool of connections. Create it once, clone it freely, and pass `&pool` to queries.
-- `sqlx::query` and `query_as` send one statement with `$1`, `$2`, … placeholders. `.bind` supplies
-  the values, and `fetch_one`, `fetch_optional`, `fetch_all` and `execute` say how many rows you
-  expect. `raw_sql` runs a whole script without parameters.
-- Rows become structs by hand with `Row::try_get`, or with `#[derive(sqlx::FromRow)]`. Either way,
-  names and types are checked at runtime, when the rows arrive. Postgres has no unsigned integers.
-- sqlx 0.9 accepts only `&'static str` as SQL, unless you wrap a string in `AssertSqlSafe`. Values
-  always go in as bind parameters, never with `format!`.
-- A domain error enum with `From<sqlx::Error>` lets `?` translate errors, and
-  `as_database_error().and_then(|e| e.constraint())` tells you which rule the database enforced.
+- `PgPool` is a pool of connections. Create one when the program starts, clone it freely, and pass
+  `&pool` to queries.
+- `sqlx::query`, `query_scalar` and `query_as` send one statement with `$1`, `$2`, … placeholders.
+  `.bind` supplies the values. `fetch_one`, `fetch_optional`, `fetch_all` and `execute` say how many
+  rows you expect, and `raw_sql` runs a script without parameters.
+- Rows become structs with `Row::try_get` or `#[derive(sqlx::FromRow)]`. Names and types are
+  checked when the rows arrive. A private row struct keeps sqlx's types out of the domain, and
+  PostgreSQL has no unsigned integers, so `u32::try_from` converts at the border.
+- sqlx 0.9 accepts only `&'static str` as SQL. Values always go in as bind parameters, never with
+  `format!`.
 - `pool.begin()` starts a transaction, `&mut *tx` runs a query in it, `commit()` ends it, and
-  dropping it rolls back.
-- An async trait written as `fn …(&self) -> impl Future<Output = …> + Send` puts the repository
-  behind a seam. A fake with a `Mutex` implements it with `&self` too.
-- `testcontainers`' `LogWaitStrategy::with_times(2)` waits for the second "ready" of the Postgres
-  image, and a struct that owns the container keeps the database alive for exactly one test.
+  dropping it rolls back. A transaction makes changes all or nothing, but it doesn't make "read,
+  then write" safe. `INSERT … ON CONFLICT DO UPDATE` does it in one statement.
+- A trait with `fn … -> impl Future<Output = …> + Send` methods can't be used as `dyn`. Generics
+  replace it: `TexasHoldem<S>`, `ServerState<S, G>`, `Cli<R, W, G>`. `#[derive(Clone)]` on a generic
+  struct demands `Clone` of its type parameters, so write `Clone` by hand when the fields are `Arc`s.
+- A future does nothing until it's awaited. Async spreads upwards: whoever awaits must be async too.
+- `testcontainers` waits for the second "ready" of the PostgreSQL image with
+  `LogWaitStrategy::with_times(2)`, and a struct that owns the container keeps the database alive
+  for exactly one test.
 
 ### TDD
 
-- Tests for a repository should run against the real database. A mock can't tell you whether your
-  SQL is valid, whether the constraints work or what the rows look like.
-- Watch the infrastructure fail too. The first green test in this chapter needed a red one about
-  *waiting*, and a test that passes "most of the time" is a broken test.
-- Many of our reds came from PostgreSQL, not from Rust: a missing table, a missing row, a broken
-  constraint, a syntax error. Real error messages tell you more than any assertion could.
-- Let tests ask the awkward questions: a missing id, a duplicate title, an apostrophe in a name, no
-  copies left, two members at once. Each one found a real bug or a missing rule.
-- Keep the layers apart. The repository holds SQL and data rules, and the service holds business
-  rules and is tested against a fake. A contract running against both keeps the fake honest, and
-  only one layer pays for Docker.
+- Test code that talks to a database against a real database. Only a real one tells you whether
+  the SQL is valid, whether the constraints hold and what the rows look like.
+- Many of our reds came from PostgreSQL itself: a missing table, a missing row, a duplicate key, a
+  syntax error. Real error messages say more than any mock could.
+- Ask the awkward questions: a player who never won, a second win, twenty wins at once, a name with
+  a quote. Each one found a real bug.
+- A concurrency test that passes may simply not be concurrent. Make sure things really happen at the
+  same time, and watch the test fail before you trust it.
+- When a trait changes, let the compiler make the to-do list, and the tests tell you when you're
+  done. That's what made turning half the program async a series of small steps.
+- A contract that runs against every implementation keeps them honest, and lets each store's own
+  tests focus on what's special about it. Only the parts that need Docker pay for it.

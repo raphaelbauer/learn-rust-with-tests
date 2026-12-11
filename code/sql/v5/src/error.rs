@@ -1,56 +1,57 @@
-//! What can go wrong when we store, read and lend books.
+//! What can go wrong when we store and read players.
 
 use std::error::Error;
-use std::fmt;
+use std::{fmt, io};
 
-/// Why a repository operation failed.
+/// Why a player store could not do what it was asked.
 ///
-/// Callers match on these variants. They never have to look inside an `sqlx::Error`.
+/// Callers can tell what went wrong without knowing which crate talks to the
+/// database.
 #[derive(Debug)]
-pub enum RepositoryError {
-    /// There's no book with that id.
-    NotFound,
-    /// Another book already has that title.
-    DuplicateTitle,
-    /// Every copy of the book is lent out.
-    NoCopiesLeft,
-    /// Anything else: the database is down, the SQL is wrong, ...
+pub enum StoreError {
+    /// The database failed: it can't be reached, a query went wrong, ...
     Database(sqlx::Error),
+    /// The database holds a number of wins that can't be right.
+    InvalidWins { name: String, wins: i32 },
+    /// The league could not be saved to its file.
+    File(io::Error),
 }
 
-impl fmt::Display for RepositoryError {
+impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            RepositoryError::NotFound => write!(f, "no such book"),
-            RepositoryError::DuplicateTitle => write!(f, "a book with that title already exists"),
-            RepositoryError::NoCopiesLeft => write!(f, "every copy of that book is lent out"),
-            RepositoryError::Database(_) => write!(f, "the database failed"),
+            StoreError::Database(_) => write!(f, "the database failed"),
+            StoreError::InvalidWins { name, wins } => {
+                write!(
+                    f,
+                    "{name} has {wins} wins in the database, which can't be right"
+                )
+            }
+            StoreError::File(_) => write!(f, "could not save the league to its file"),
         }
     }
 }
 
-impl Error for RepositoryError {
+impl Error for StoreError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            RepositoryError::Database(err) => Some(err),
-            _ => None,
+            StoreError::Database(err) => Some(err),
+            StoreError::InvalidWins { .. } => None,
+            StoreError::File(err) => Some(err),
         }
     }
 }
 
-/// Lets `?` turn an `sqlx::Error` into a `RepositoryError`.
-///
-/// Errors that break one of our constraints get their own variant.
-/// Postgres names the constraint in the error.
-impl From<sqlx::Error> for RepositoryError {
+/// Lets `?` turn an `sqlx::Error` into a `StoreError`.
+impl From<sqlx::Error> for StoreError {
     fn from(err: sqlx::Error) -> Self {
-        let constraint = err
-            .as_database_error()
-            .and_then(|db_err| db_err.constraint());
-        match constraint {
-            Some("books_title_key") => RepositoryError::DuplicateTitle,
-            Some("books_copies_available_check") => RepositoryError::NoCopiesLeft,
-            _ => RepositoryError::Database(err),
-        }
+        StoreError::Database(err)
+    }
+}
+
+/// Lets `?` turn an `io::Error` into a `StoreError`.
+impl From<io::Error> for StoreError {
+    fn from(err: io::Error) -> Self {
+        StoreError::File(err)
     }
 }

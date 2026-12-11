@@ -213,3 +213,14 @@ to avoid waiting on the build-directory lock.
 - The website holds only `book/`, so links from chapters to `code/` must be absolute GitHub URLs
   (`https://github.com/raphaelbauer/learn-rust-with-tests/tree/main/code/...`). Relative `../code/` links work on
   GitHub but 404 online. `check-code-links.sh` rejects them.
+- **Concurrency tests against a sqlx pool** can pass by accident: the pool opens connections lazily, so the first query
+  finishes before the others connect. Open them all first (`pool.acquire()` up to `get_max_connections()`).
+- Under Postgres' default READ COMMITTED, a read-then-insert inside a transaction still races (duplicate key). Use an
+  upsert (`INSERT … ON CONFLICT … DO UPDATE`).
+- `#[derive(Clone)]` on generic axum state adds `S: Clone`. Without `'static` on the store trait, axum reports this as
+  an opaque `Handler<_, _>` error. Implement `Clone` by hand, and put `'static` on the trait.
+- Every file in `tests/` compiles its own copy of `tests/common`, so a helper field one file never reads is `dead_code`.
+- tokio implements `AsyncBufRead` for `std::io::Cursor`, so `Cursor`-based CLI test helpers survive a switch to async input.
+- sqlx's default `acquire_timeout` is 30 s: with the database down, a request fails (`PoolTimedOut`) only after 30 s.
+  `sqlx::Error::PoolTimedOut` is easy to construct for a failing test double.
+- Don't pipe `cargo test` into `head`: SIGPIPE kills the run and leaves testcontainers running until ryuk removes them.

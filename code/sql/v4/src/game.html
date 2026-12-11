@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Poker night</title>
+</head>
+<body>
+<main>
+    <h1>Poker night</h1>
+
+    <form id="start-form">
+        <label for="players">How many players?</label>
+        <input type="number" id="players" min="1" required>
+        <button type="submit">Start the game</button>
+    </form>
+
+    <form id="winner-form" hidden>
+        <p id="blind">Waiting for the first blind…</p>
+        <label for="winner">Who won?</label>
+        <input type="text" id="winner" required>
+        <button type="submit">End the game</button>
+    </form>
+
+    <p id="game-over" hidden>
+        What a game! <a href="/league">See the league table</a>.
+    </p>
+</main>
+<script>
+    const startForm = document.getElementById('start-form');
+    const winnerForm = document.getElementById('winner-form');
+    const blind = document.getElementById('blind');
+    const gameOver = document.getElementById('game-over');
+
+    startForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const players = document.getElementById('players').value;
+        const socket = new WebSocket('ws://' + location.host + '/ws');
+
+        // The first message starts the game, every message back is a blind alert.
+        socket.onopen = () => socket.send(players);
+        socket.onmessage = message => blind.textContent = message.data;
+        socket.onclose = () => blind.textContent = 'The connection to the server was closed.';
+
+        winnerForm.addEventListener('submit', event => {
+            event.preventDefault();
+            socket.send(document.getElementById('winner').value);
+            winnerForm.hidden = true;
+            gameOver.hidden = false;
+        });
+
+        startForm.hidden = true;
+        winnerForm.hidden = false;
+    });
+</script>
+</body>
+</html>

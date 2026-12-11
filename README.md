@@ -28,7 +28,7 @@ written for Rust. It differs from the Go book only where Rust needs it:
 | `encoding/json`, `encoding/xml` | [serde](https://serde.rs) + serde_json / quick-xml |
 | `testing/synctest` | tokio's paused clock (`#[tokio::test(start_paused = true)]`) |
 | gorilla/websocket | axum `ws` + [tokio-tungstenite](https://docs.rs/tokio-tungstenite) |
-| *(no chapter)* | **SQL with [sqlx](https://docs.rs/sqlx) and PostgreSQL**: low-level repositories, tested against a real Postgres via testcontainers |
+| *(no chapter)* | **PostgreSQL with [sqlx](https://docs.rs/sqlx)**: the poker app's league moves into a real database, with plain SQL tested against Postgres via testcontainers |
 
 ## Table of contents
 
@@ -37,9 +37,9 @@ See [`book/SUMMARY.md`](book/SUMMARY.md). In short:
 - **Rust fundamentals**: Install Rust, Hello World, Integers, Iteration, Arrays and slices, Structs/methods/traits,
   Ownership/borrowing/errors, Maps, Dependency injection, Mocking, Concurrency, Select, Reflection, Sync,
   Context, Property-based tests, Maths, Reading files, Templating, Generics, Revisiting arrays with generics
-- **Testing fundamentals**: Acceptance tests, Scaling acceptance tests, Working without mocks,
-  SQL with sqlx and PostgreSQL *(not in the Go book)*, Refactoring checklist
-- **Build an application**: a poker league app with an HTTP server, JSON, file storage, a CLI, timers and WebSockets
+- **Testing fundamentals**: Acceptance tests, Scaling acceptance tests, Working without mocks, Refactoring checklist
+- **Build an application**: a poker league app with an HTTP server, JSON, file storage, a CLI, timers, WebSockets
+  and finally PostgreSQL with sqlx *(not in the Go book)*
 - **Questions and answers**: OS exec, Error types, Context-aware reader, Revisiting HTTP handlers
 - **Meta**: Why unit tests, Anti-patterns, Contributing, Chapter template
 

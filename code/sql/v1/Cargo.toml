@@ -4,10 +4,28 @@ edition.workspace = true
 version.workspace = true
 publish.workspace = true
 
-[dev-dependencies]
-sqlx = { workspace = true }
-testcontainers = { workspace = true }
+[[bin]]
+name = "sql-v1-webserver"
+path = "src/bin/webserver.rs"
+
+[[bin]]
+name = "sql-v1-cli"
+path = "src/bin/cli.rs"
+
+[dependencies]
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 tokio = { workspace = true }
+
+[dev-dependencies]
+futures-util = { workspace = true }
+http-body-util = { workspace = true }
+sqlx = { workspace = true }
+tempfile = { workspace = true }
+testcontainers = { workspace = true }
+tokio-tungstenite = { workspace = true }
+tower = { workspace = true }
 
 [lints]
 workspace = true

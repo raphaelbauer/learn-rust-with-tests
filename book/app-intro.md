@@ -11,7 +11,8 @@ tests are what let us change it safely.
 
 Along the way you'll meet the crates the Rust ecosystem reaches for when writing services:
 [axum](https://docs.rs/axum) for HTTP, [serde](https://serde.rs) for JSON and
-[tokio](https://tokio.rs) for anything to do with time and concurrency. You'll also see how a Rust
+[tokio](https://tokio.rs) for anything to do with time and concurrency, and
+[sqlx](https://docs.rs/sqlx) to keep the data in PostgreSQL. You'll also see how a Rust
 project is organised once it has more than one program in it.
 
 Each chapter's code lives in versioned crates, like `http-server-v3` or `io-v7`, so that you can
@@ -28,6 +29,8 @@ compare any two steps. In a real project there would be just one crate, and we'd
 - [Revisiting time with a paused clock](time-paused-clock.md): test code that waits for minutes, in
   a few milliseconds and without flaky sleeps.
 - [WebSockets](websockets.md): run a game from the browser, with alerts pushed over a WebSocket.
+- [PostgreSQL with sqlx](sql.md): move the league from its JSON file into a real database. The Go
+  book has no chapter like this one.
 
 By the end you'll have grown a small but real application one test at a time, and you'll have a
 feel for how Rust's types and tests work together when the requirements keep changing.

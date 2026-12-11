@@ -31,7 +31,6 @@
 - [Introduction to acceptance tests](intro-to-acceptance-tests.md)
 - [Scaling acceptance tests](scaling-acceptance-tests.md)
 - [Working without mocks](working-without-mocks.md)
-- [SQL with sqlx and PostgreSQL](sql.md)
 - [Refactoring Checklist](refactoring-checklist.md)
 
 # Build an application
@@ -44,6 +43,7 @@
 - [Time](time.md)
 - [Revisiting time with a paused clock](time-paused-clock.md)
 - [WebSockets](websockets.md)
+- [PostgreSQL with sqlx](sql.md)
 
 # Questions and answers
 

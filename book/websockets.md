@@ -971,6 +971,9 @@ We took a lot of small steps to get here, and every one of them ended in working
 design had to change, like the alert destination in this chapter, the compiler listed what to fix
 and the tests told us when we were done.
 
+One wish is left. A JSON file is fine for a group of friends, but most real services keep their data
+in a database. In the [last chapter](sql.md) we move the league into PostgreSQL.
+
 ### WebSockets
 
 - A WebSocket starts as an HTTP request and then stays open, so the server can send messages whenever
