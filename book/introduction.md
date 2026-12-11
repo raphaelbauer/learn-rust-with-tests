@@ -10,6 +10,36 @@ This book teaches you Rust one small test at a time. Each chapter introduces a l
 library *because a test needs it*, then uses the red/green/refactor loop to build something real with
 it. You'll leave with a working knowledge of Rust and a habit of test-driven development (TDD).
 
+## About the author
+
+I'm [Raphael](https://www.raphaelbauer.com), and I work as an interim and fractional CTO. I also run
+technical due diligence and advise private equity firms and other investors. AI is changing how teams
+and tech departments work, and at the same time Rust keeps gaining momentum. Even when an AI writes
+much of the code, someone still has to guide the technology and architecture decisions, and that takes
+a solid grasp of the basics. That's why I think learning Rust makes sense today, and why I made this
+book: to learn those basics the way [Learn Go with Tests](https://quii.gitbook.io/learn-go-with-tests)
+teaches Go, one test at a time.
+
+## Who this is for
+
+- People who are curious about Rust
+- People who know some Rust but want to understand testing and TDD better
+- Go programmers who want to see how the same ideas look in Rust (watch for the **Coming from Go**
+  notes)
+
+You should know how to use a terminal and have written *some* code before. No Rust experience needed.
+
+## How to use this book
+
+Each chapter has its code in the `code/` folder of the repository, one Cargo
+crate per step (`code/hello-world/v1`, `v2`, …). Those crates hold the *passing* state at the end of
+each step and are tested in CI, so you can always compare your work against something that compiles.
+
+The best way to learn is to type the code yourself, run the tests, see them fail and make them pass.
+Don't copy and paste. The compiler errors you hit along the way are part of the lesson.
+
+Start with [Install Rust](install-rust.md).
+
 ## Where this book comes from
 
 This is a port of the curriculum of [Learn Go with Tests](https://quii.gitbook.io/learn-go-with-tests)
@@ -38,36 +68,6 @@ It differs where Rust needs something different:
 | Reflection | Traits + macros | Rust has no runtime reflection, so the problem is solved at compile time |
 | `testing/synctest` | tokio's paused clock | The same idea: virtual time in tests |
 | *(not in the Go book)* | PostgreSQL with sqlx | An extra chapter at the end of the poker app: the league moves into a real database |
-
-## About the author
-
-I'm [Raphael](https://www.raphaelbauer.com), and I work as an interim and fractional CTO. I also run
-technical due diligence and advise private equity firms and other investors. AI is
-changing how teams and tech departments work, and at the same time Rust keeps gaining momentum. Even
-when an AI writes much of the code, someone still has to guide the technology and architecture
-decisions, and that takes a solid grasp of the basics. That's why I think learning Rust makes sense
-today, and why I made this book: to learn those basics the way Learn Go with Tests teaches Go, one test
-at a time.
-
-## Who this is for
-
-- People who are curious about Rust
-- People who know some Rust but want to understand testing and TDD better
-- Go programmers who want to see how the same ideas look in Rust (watch for the **Coming from Go**
-  notes)
-
-You should know how to use a terminal and have written *some* code before. No Rust experience needed.
-
-## How to use this book
-
-Each chapter has its code in the `code/` folder of the repository, one Cargo
-crate per step (`code/hello-world/v1`, `v2`, …). Those crates hold the *passing* state at the end of
-each step and are tested in CI, so you can always compare your work against something that compiles.
-
-The best way to learn is to type the code yourself, run the tests, see them fail and make them pass.
-Don't copy and paste. The compiler errors you hit along the way are part of the lesson.
-
-Start with [Install Rust](install-rust.md).
 
 ## Image credits
 
