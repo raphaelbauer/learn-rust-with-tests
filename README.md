@@ -127,7 +127,8 @@ for chapters and code are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
 The structure, chapter topics and example programs follow
 [Learn Go with Tests](https://github.com/quii/learn-go-with-tests) by Chris James and its contributors,
 published under the MIT license. If you write Go, or want to compare the two languages chapter by chapter,
-read the original. It's wonderful.
+read the original. It's wonderful. If this book helps you, please consider
+[buying Chris a coffee](https://www.buymeacoffee.com/quii).
 
 ## License
 

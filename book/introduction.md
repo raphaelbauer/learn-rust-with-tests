@@ -9,9 +9,17 @@ it. You'll leave with a working knowledge of Rust and a habit of test-driven dev
 ## Where this book comes from
 
 This is a port of the curriculum of [Learn Go with Tests](https://quii.gitbook.io/learn-go-with-tests)
-by Chris James and contributors. That book has helped a lot of people learn a language and TDD at the
-same time, and its order of topics works very well. So this book follows the same chapters, the same
-example programs and the same rhythm, rewritten for Rust.
+by Chris James and contributors. Chris wrote something rare: a programming book where every single
+step starts with a test, built around small programs that grow into a real application, and he gives
+it away for free. It has helped a great many people learn a new language and TDD at the same time.
+The order of its topics is so well thought out that there was no reason to invent a new one. So this
+book follows the same chapters, the same example programs and the same rhythm, rewritten for Rust.
+The credit for that design belongs to Chris; any mistakes in the Rust version are mine.
+
+> **Thank Chris with a coffee.** If this book helps you, please consider
+> [buying Chris a coffee](https://www.buymeacoffee.com/quii). The start page of
+> [Learn Go with Tests](https://quii.gitbook.io/learn-go-with-tests) has a *Support me* section with
+> that link and other ways to support his work. And if you're curious about Go, read the original.
 
 It differs where Rust needs something different:
 
@@ -26,6 +34,14 @@ It differs where Rust needs something different:
 | Reflection | Traits + macros | Rust has no runtime reflection, so the problem is solved at compile time |
 | `testing/synctest` | tokio's paused clock | The same idea: virtual time in tests |
 | *(not in the Go book)* | PostgreSQL with sqlx | An extra chapter at the end of the poker app: the league moves into a real database |
+
+## About the author
+
+I'm [Raphael Bauer](https://www.raphaelbauer.com), and I work as a CTO. AI is changing how teams and
+tech departments work, and at the same time Rust keeps gaining momentum. Even when an AI writes much
+of the code, someone still has to guide the technology and architecture decisions, and that takes a
+solid grasp of the basics. That's why I think learning Rust makes sense today, and why I made this
+book: to learn those basics the way Learn Go with Tests teaches Go, one test at a time.
 
 ## Who this is for
 
